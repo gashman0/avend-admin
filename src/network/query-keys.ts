@@ -2,6 +2,8 @@ const queryKeys = {
     users: {
         getMe: ['me', 'getMe'] as const,
         getUsers: ['users', 'getUsers'] as const,
+        getDeposits: ['deposits', 'getDeposits'] as const,
+        getDepositDetail: ['depositDetail', 'getDepositDetail'] as const,
     },
 }
 

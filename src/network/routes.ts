@@ -6,6 +6,11 @@ const routes = {
 
     dashboard: {
         me: '/admin/me',
+
+        deposits: '/admin/deposits',
+        deposit: '/admin/deposits/:id',
+        approveDeposit: '/admin/deposits/:id/approve',
+        rejectDeposit: '/admin/deposits/:id/reject',
     }
 }
 
