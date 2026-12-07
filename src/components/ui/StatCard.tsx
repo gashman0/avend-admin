@@ -1,4 +1,3 @@
-
 import type { LucideIcon } from "lucide-react";
 import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 
@@ -9,7 +8,7 @@ type AdminStatCardProps = {
   description?: string;
   trend?: {
     value: string;
-    direction: "up" | "down";
+    direction: "up" | "down" | "neutral";
     label?: string;
   };
 };
@@ -47,9 +46,7 @@ const AdminStatCard = ({
           {trend && (
             <span
               className={`inline-flex items-center gap-0.5 text-xs font-semibold ${
-                trend.direction === "up"
-                  ? "text-emerald-400"
-                  : "text-red-400"
+                trend.direction === "up" ? "text-emerald-400" : "text-red-400"
               }`}
             >
               <TrendIcon size={14} />
@@ -58,15 +55,11 @@ const AdminStatCard = ({
           )}
 
           {trend?.label && (
-            <span className="text-xs text-white/40">
-              {trend.label}
-            </span>
+            <span className="text-xs text-white/40">{trend.label}</span>
           )}
 
           {description && (
-            <span className="text-xs text-white/40">
-              {description}
-            </span>
+            <span className="text-xs text-white/40">{description}</span>
           )}
         </div>
       )}

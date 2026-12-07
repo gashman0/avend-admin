@@ -1,0 +1,64 @@
+import api from "../../api/axios";
+import routes from "../routes";
+import type{ RejectDepositPayload } from "./types";
+
+
+
+
+export const me = async () => {
+    try {
+        const response = await api.get(routes.dashboard.me);
+
+        return response.data;
+    } catch (error) {
+        throw error;
+    }
+}
+
+export const deposits = async () => {
+    try {
+        const response = await api.get(routes.dashboard.deposits);
+
+        return response.data;
+    } catch (error) {
+        throw error;
+    }
+}
+
+export const depositDetail = async (depositId: string) => {
+  const response = await api.get(
+    `/deposits/${depositId}`
+  );
+
+  return response.data;
+};
+
+export const approveDeposit = async (depositId: string) => {
+  const response = await api.patch(
+    `/deposits/${depositId}/approve`
+  );
+
+  return response.data;
+};
+
+export const rejectDeposit = async (
+  depositId: string,
+  payload: RejectDepositPayload
+) => {
+  const response = await api.patch(
+    `/deposits/${depositId}/reject`,
+    payload
+  );
+
+  return response.data;
+};
+
+export const dashboard = async () => {
+  try {
+    const response = await api.get(routes.dashboard.dashboard);
+
+    return response.data;
+  } catch (error) {
+    throw error;
+  }
+}

@@ -18,12 +18,12 @@ api.interceptors.response.use(
     if (
       error.response?.status === 401 &&
       !originalRequest._retry &&
-      originalRequest.url !== "/refresh"
+      originalRequest.url !== "/admin/refresh"
     ) {
       originalRequest._retry = true;
 
       try {
-        await api.post("/refresh");
+        await api.post("/admin/refresh");
 
         return api(originalRequest);
       } catch (refreshError) {
