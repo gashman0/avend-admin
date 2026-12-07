@@ -11,6 +11,8 @@ const routes = {
         deposit: '/admin/deposits/:id',
         approveDeposit: '/admin/deposits/:id/approve',
         rejectDeposit: '/admin/deposits/:id/reject',
+
+        dashboard: '/admin/dashboard'
     }
 }
 

@@ -52,3 +52,13 @@ export const rejectDeposit = async (
 
   return response.data;
 };
+
+export const dashboard = async () => {
+  try {
+    const response = await api.get(routes.dashboard.dashboard);
+
+    return response.data;
+  } catch (error) {
+    throw error;
+  }
+}

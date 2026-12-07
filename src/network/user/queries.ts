@@ -5,6 +5,7 @@ import {
   depositDetail,
   approveDeposit,
   rejectDeposit,
+  dashboard
 } from ".";
 import queryKeys from "../query-keys";
 import type {
@@ -12,6 +13,7 @@ import type {
   GetAllDepositsResponse,
   DepositDetailsResponse,
   RejectDepositPayload,
+  AdminDashboardResponse,
 } from "./types";
 import { AxiosError } from "axios";
 
@@ -101,3 +103,13 @@ export const useRejectDeposit = () => {
     },
   });
 };
+
+export const useDashboard = () => {
+  return useQuery<AdminDashboardResponse>({
+    queryKey: [queryKeys.users.getAdminDashboard],
+    queryFn: dashboard,
+    retry: false,
+    staleTime: 1000 * 60 * 5,
+    refetchOnWindowFocus: false,
+  })
+}

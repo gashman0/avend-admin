@@ -78,3 +78,90 @@ export interface DepositReviewResponse {
     rejectionReason?: string;
   };
 }
+
+
+// Dashboard trend
+export interface DashboardTrend {
+  value: string;
+  direction: "up" | "down" | "neutral";
+}
+
+// Main platform statistics
+export interface AdminDashboardStatistics {
+  totalUsers: number;
+  totalDeposits: number;
+  totalWithdrawals: number;
+  totalInvested: number;
+  trends: {
+    users: DashboardTrend;
+    deposits: DashboardTrend;
+    withdrawals: DashboardTrend;
+    investments: DashboardTrend;
+  };
+}
+
+// Pending requests
+export interface PendingRequestItem {
+  count: number;
+  amount: number;
+}
+
+export interface PendingRequests {
+  deposits: PendingRequestItem;
+  withdrawals: PendingRequestItem;
+}
+
+// Investment overview
+export interface InvestmentDistribution {
+  plan: string;
+  amount: number;
+  percentage: number;
+}
+
+export interface InvestmentOverview {
+  activeInvestmentCount: number;
+  investedCapital: number;
+  roiCredited: number;
+  distribution: InvestmentDistribution[];
+}
+
+// Financial summary
+export interface FinancialSummary {
+  totalDeposits: number;
+  totalWithdrawals: number;
+  netDifference: number;
+}
+
+// Recent transactions
+export interface AdminRecentTransaction {
+  id: string;
+  name: string;
+  email: string;
+  type: string;
+  asset: CryptoAsset;
+  amount: number;
+  cryptoAmount: number;
+  status: "Completed" | "Pending" | "Rejected" | "Failed";
+  date: string;
+}
+
+// Recently registered users
+export interface AdminRecentUser {
+  id: string;
+  name: string;
+  email: string;
+  date: string;
+  status: string;
+  initials: string;
+}
+
+// Complete admin dashboard response
+export interface AdminDashboardResponse {
+  success: boolean;
+  statistics: AdminDashboardStatistics;
+  pendingRequests: PendingRequests;
+  investmentOverview: InvestmentOverview;
+  financialSummary: FinancialSummary;
+  recentTransactions: AdminRecentTransaction[];
+  recentUsers: AdminRecentUser[];
+}

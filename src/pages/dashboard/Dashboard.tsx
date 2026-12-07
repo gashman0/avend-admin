@@ -1,7 +1,6 @@
 
 import {
   Users,
-  Wallet,
   ArrowDownToLine,
   ArrowUpFromLine,
   ChartNoAxesCombined,
@@ -12,179 +11,178 @@ import {
   CircleDollarSign,
   Activity,
   ExternalLink,
+  RefreshCw,
 } from "lucide-react";
 
 import { Link } from "react-router-dom";
 import AdminStatCard from "../../components/ui/StatCard";
+import { useDashboard } from "../../network/user/queries";
 
-const stats = [
-  {
-    title: "Total Users",
-    value: "1,248",
-    icon: Users,
-    trend: {
-      value: "+12.5%",
-      direction: "up" as const,
-      label: "vs last month",
-    },
-  },
-  {
-    title: "Total Deposits",
-    value: "$84,250.00",
-    icon: ArrowDownToLine,
-    trend: {
-      value: "+8.2%",
-      direction: "up" as const,
-      label: "vs last month",
-    },
-  },
-  {
-    title: "Total Withdrawals",
-    value: "$32,680.00",
-    icon: ArrowUpFromLine,
-    trend: {
-      value: "+4.3%",
-      direction: "up" as const,
-      label: "vs last month",
-    },
-  },
-  {
-    title: "Total Invested",
-    value: "$51,570.00",
-    icon: ChartNoAxesCombined,
-    trend: {
-      value: "+15.8%",
-      direction: "up" as const,
-      label: "vs last month",
-    },
-  },
-];
+const formatUSD = (value: number) =>
+  new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    maximumFractionDigits: 2,
+  }).format(value ?? 0);
 
-const pendingRequests = [
-  {
-    title: "Pending Deposits",
-    count: 18,
-    amount: "$12,450.00",
-    icon: ArrowDownToLine,
-    path: "/admin/deposits",
-    color: "text-amber-400",
-    background: "bg-amber-400/10",
-  },
-  {
-    title: "Pending Withdrawals",
-    count: 7,
-    amount: "$5,280.00",
-    icon: ArrowUpFromLine,
-    path: "/admin/withdrawals",
-    color: "text-red-400",
-    background: "bg-red-400/10",
-  },
-];
-
-const transactions = [
-  {
-    id: "TXN-001248",
-    name: "Michael Anderson",
-    type: "Deposit",
-    asset: "USDT",
-    amount: "$2,500.00",
-    status: "Pending",
-    date: "Nov 14, 2026",
-  },
-  {
-    id: "TXN-001247",
-    name: "Sarah Johnson",
-    type: "Withdrawal",
-    asset: "BTC",
-    amount: "$850.00",
-    status: "Completed",
-    date: "Nov 14, 2026",
-  },
-  {
-    id: "TXN-001246",
-    name: "David Williams",
-    type: "Deposit",
-    asset: "ETH",
-    amount: "$1,200.00",
-    status: "Completed",
-    date: "Nov 13, 2026",
-  },
-  {
-    id: "TXN-001245",
-    name: "Emily Brown",
-    type: "Withdrawal",
-    asset: "USDT",
-    amount: "$450.00",
-    status: "Pending",
-    date: "Nov 13, 2026",
-  },
-  {
-    id: "TXN-001244",
-    name: "James Wilson",
-    type: "Deposit",
-    asset: "BNB",
-    amount: "$3,000.00",
-    status: "Completed",
-    date: "Nov 12, 2026",
-  },
-];
-
-const recentUsers = [
-  {
-    name: "Michael Anderson",
-    email: "michael@example.com",
-    date: "Nov 14, 2026",
-    status: "Active",
-    initials: "MA",
-  },
-  {
-    name: "Sarah Johnson",
-    email: "sarah@example.com",
-    date: "Nov 13, 2026",
-    status: "Active",
-    initials: "SJ",
-  },
-  {
-    name: "David Williams",
-    email: "david@example.com",
-    date: "Nov 12, 2026",
-    status: "Active",
-    initials: "DW",
-  },
-];
+const formatDate = (date: string) =>
+  new Date(date).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
 
 const Dashboard = () => {
+  const { data, isLoading, isError, refetch, isFetching } = useDashboard();
+
+  // Assumes the query function returns the API response directly.
+  const dashboard = data;
+
+  if (isLoading) {
+    return (
+      <div className="flex min-h-[300px] items-center justify-center text-white/50">
+        <RefreshCw size={20} className="mr-2 animate-spin" />
+        Loading dashboard...
+      </div>
+    );
+  }
+
+  if (isError || !dashboard) {
+    return (
+      <div className="rounded-xl border border-red-400/20 bg-[#1C2028] p-6 text-center">
+        <p className="text-sm text-red-400">
+          Unable to load dashboard information.
+        </p>
+        <button
+          onClick={() => refetch()}
+          className="mt-4 rounded-lg bg-[#E1161F] px-4 py-2 text-sm font-semibold text-white hover:bg-red-700"
+        >
+          Try again
+        </button>
+      </div>
+    );
+  }
+
+  const {
+    statistics,
+    pendingRequests,
+    investmentOverview,
+    financialSummary,
+    recentTransactions,
+    recentUsers,
+  } = dashboard;
+
+  const stats = [
+    {
+      title: "Total Users",
+      value: statistics.totalUsers.toLocaleString(),
+      icon: Users,
+      trend: {
+        value: statistics.trends.users.value,
+        direction: statistics.trends.users.direction,
+        label: "vs last month",
+      },
+    },
+    {
+      title: "Total Deposits",
+      value: formatUSD(statistics.totalDeposits),
+      icon: ArrowDownToLine,
+      trend: {
+        value: statistics.trends.deposits.value,
+        direction: statistics.trends.deposits.direction,
+        label: "vs last month",
+      },
+    },
+    {
+      title: "Total Withdrawals",
+      value: formatUSD(statistics.totalWithdrawals),
+      icon: ArrowUpFromLine,
+      trend: {
+        value: statistics.trends.withdrawals.value,
+        direction: statistics.trends.withdrawals.direction,
+        label: "vs last month",
+      },
+    },
+    {
+      title: "Total Invested",
+      value: formatUSD(statistics.totalInvested),
+      icon: ChartNoAxesCombined,
+      trend: {
+        value: statistics.trends.investments.value,
+        direction: statistics.trends.investments.direction,
+        label: "vs last month",
+      },
+    },
+  ];
+
+  const pendingItems = [
+    {
+      title: "Pending Deposits",
+      count: pendingRequests.deposits.count,
+      amount: formatUSD(pendingRequests.deposits.amount),
+      icon: ArrowDownToLine,
+      path: "/admin/deposits",
+      color: "text-amber-400",
+      background: "bg-amber-400/10",
+    },
+    {
+      title: "Pending Withdrawals",
+      count: pendingRequests.withdrawals.count,
+      amount: formatUSD(pendingRequests.withdrawals.amount),
+      icon: ArrowUpFromLine,
+      path: "/admin/withdrawals",
+      color: "text-red-400",
+      background: "bg-red-400/10",
+    },
+  ];
+
+  const distribution = investmentOverview.distribution ?? [];
+
+  const distributionColors = [
+    "bg-[#E1161F]",
+    "bg-red-400",
+    "bg-white/30",
+    "bg-orange-400",
+    "bg-amber-400",
+  ];
+
   return (
     <div className="space-y-7 text-white">
-
       {/* Page heading */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
             Dashboard Overview
           </h2>
-
           <p className="mt-2 text-sm text-white/45">
             Monitor your platform's performance and financial activities.
           </p>
         </div>
 
-        <div className="flex items-center gap-2 self-start rounded-lg border border-white/10 bg-[#1C2028] px-3 py-2 text-xs text-white/60">
-          <Activity size={15} className="text-emerald-400" />
-          Platform overview
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 rounded-lg border border-white/10 bg-[#1C2028] px-3 py-2 text-xs text-white/60">
+            <Activity size={15} className="text-emerald-400" />
+            Platform overview
+          </div>
+
+          <button
+            onClick={() => refetch()}
+            disabled={isFetching}
+            title="Refresh dashboard"
+            className="rounded-lg border border-white/10 bg-[#1C2028] p-2.5 text-white/60 transition hover:text-white disabled:opacity-50"
+          >
+            <RefreshCw
+              size={16}
+              className={isFetching ? "animate-spin" : ""}
+            />
+          </button>
         </div>
       </div>
 
       {/* Main statistics */}
       <section>
-        <div className="mb-4 flex items-center justify-between">
-          <h3 className="text-base font-semibold">
-            Platform Statistics
-          </h3>
-
-          <span className="text-xs text-white/40">
-            Illustrative figures
-          </span>
+        <div className="mb-4">
+          <h3 className="text-base font-semibold">Platform Statistics</h3>
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -214,7 +212,7 @@ const Dashboard = () => {
         </div>
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          {pendingRequests.map((request) => {
+          {pendingItems.map((request) => {
             const Icon = request.icon;
 
             return (
@@ -234,16 +232,17 @@ const Dashboard = () => {
                       <p className="text-sm font-medium text-white/60">
                         {request.title}
                       </p>
-
                       <h4 className="mt-1 text-2xl font-bold">
-                        {request.count}
+                        {request.count.toLocaleString()}
                       </h4>
                     </div>
                   </div>
 
-                  <span className="rounded-full bg-amber-400/10 px-3 py-1 text-xs font-semibold text-amber-400">
-                    Action needed
-                  </span>
+                  {request.count > 0 && (
+                    <span className="rounded-full bg-amber-400/10 px-3 py-1 text-xs font-semibold text-amber-400">
+                      Action needed
+                    </span>
+                  )}
                 </div>
 
                 <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4">
@@ -251,7 +250,6 @@ const Dashboard = () => {
                     <p className="text-xs text-white/40">
                       Total pending amount
                     </p>
-
                     <p className="mt-1 text-lg font-semibold">
                       {request.amount}
                     </p>
@@ -273,15 +271,11 @@ const Dashboard = () => {
 
       {/* Financial overview */}
       <section className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-
         {/* Investment summary */}
         <div className="rounded-xl border border-white/10 bg-[#1C2028] p-5 xl:col-span-2">
           <div className="flex items-center justify-between gap-3">
             <div>
-              <h3 className="font-semibold">
-                Investment Overview
-              </h3>
-
+              <h3 className="font-semibold">Investment Overview</h3>
               <p className="mt-1 text-xs text-white/40">
                 Current platform investment activity
               </p>
@@ -297,40 +291,26 @@ const Dashboard = () => {
               <p className="text-xs text-white/45">
                 Active Investments
               </p>
-
               <h4 className="mt-2 text-2xl font-bold">
-                186
+                {investmentOverview.activeInvestmentCount.toLocaleString()}
               </h4>
-
-              <p className="mt-2 flex items-center gap-1 text-xs text-emerald-400">
-                <TrendingUp size={14} />
-                12.4% increase
-              </p>
             </div>
 
             <div>
-              <p className="text-xs text-white/45">
-                Invested Capital
-              </p>
-
+              <p className="text-xs text-white/45">Invested Capital</p>
               <h4 className="mt-2 text-2xl font-bold">
-                $51,570
+                {formatUSD(investmentOverview.investedCapital)}
               </h4>
-
               <p className="mt-2 text-xs text-white/40">
                 Across active plans
               </p>
             </div>
 
             <div>
-              <p className="text-xs text-white/45">
-                ROI Credited
-              </p>
-
+              <p className="text-xs text-white/45">ROI Credited</p>
               <h4 className="mt-2 text-2xl font-bold">
-                $4,820
+                {formatUSD(investmentOverview.roiCredited)}
               </h4>
-
               <p className="mt-2 text-xs text-white/40">
                 Credited to user wallets
               </p>
@@ -340,40 +320,49 @@ const Dashboard = () => {
           <div className="mt-7 border-t border-white/10 pt-5">
             <div className="mb-3 flex items-center justify-between">
               <p className="text-xs font-medium text-white/60">
-                Investment activity
+                Investment distribution
               </p>
-
               <span className="text-xs text-white/40">
-                Sample distribution
+                By investment plan
               </span>
             </div>
 
-            <div className="flex h-3 overflow-hidden rounded-full bg-white/5">
-              <div className="w-[45%] bg-[#E1161F]" />
-              <div className="w-[30%] bg-red-400" />
-              <div className="w-[25%] bg-white/30" />
-            </div>
+            {distribution.length > 0 ? (
+              <>
+                <div className="flex h-3 overflow-hidden rounded-full bg-white/5">
+                  {distribution.map((item, index) => (
+                    <div
+                      key={item.plan}
+                      title={`${item.plan}: ${item.percentage}%`}
+                      className={distributionColors[index % distributionColors.length]}
+                      style={{ width: `${item.percentage}%` }}
+                    />
+                  ))}
+                </div>
 
-            <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2">
-              <div className="flex items-center gap-2 text-xs text-white/50">
-                <span className="h-2 w-2 rounded-full bg-[#E1161F]" />
-                Starter
-              </div>
-
-              <div className="flex items-center gap-2 text-xs text-white/50">
-                <span className="h-2 w-2 rounded-full bg-red-400" />
-                Growth
-              </div>
-
-              <div className="flex items-center gap-2 text-xs text-white/50">
-                <span className="h-2 w-2 rounded-full bg-white/30" />
-                Premium
-              </div>
-            </div>
+                <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2">
+                  {distribution.map((item, index) => (
+                    <div
+                      key={item.plan}
+                      className="flex items-center gap-2 text-xs text-white/50"
+                    >
+                      <span
+                        className={`h-2 w-2 rounded-full ${distributionColors[index % distributionColors.length]}`}
+                      />
+                      {item.plan} ({item.percentage}%)
+                    </div>
+                  ))}
+                </div>
+              </>
+            ) : (
+              <p className="text-xs text-white/40">
+                No active investment distribution available.
+              </p>
+            )}
           </div>
         </div>
 
-        {/* Financial activity card */}
+        {/* Financial summary */}
         <div className="rounded-xl border border-white/10 bg-[#1C2028] p-5">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-400/10 text-emerald-400">
@@ -381,44 +370,32 @@ const Dashboard = () => {
             </div>
 
             <div>
-              <h3 className="font-semibold">
-                Financial Summary
-              </h3>
-
+              <h3 className="font-semibold">Financial Summary</h3>
               <p className="mt-1 text-xs text-white/40">
-                Sample figures
+                Platform financial activity
               </p>
             </div>
           </div>
 
           <div className="mt-7 space-y-5">
             <div className="flex items-center justify-between gap-3">
-              <p className="text-sm text-white/50">
-                Total Deposits
-              </p>
-
+              <p className="text-sm text-white/50">Total Deposits</p>
               <p className="font-semibold">
-                $84,250
+                {formatUSD(financialSummary.totalDeposits)}
               </p>
             </div>
 
             <div className="flex items-center justify-between gap-3">
-              <p className="text-sm text-white/50">
-                Total Withdrawals
-              </p>
-
+              <p className="text-sm text-white/50">Total Withdrawals</p>
               <p className="font-semibold">
-                $32,680
+                {formatUSD(financialSummary.totalWithdrawals)}
               </p>
             </div>
 
             <div className="flex items-center justify-between gap-3">
-              <p className="text-sm text-white/50">
-                Net Difference
-              </p>
-
+              <p className="text-sm text-white/50">Net Difference</p>
               <p className="font-semibold text-emerald-400">
-                $51,570
+                {formatUSD(financialSummary.netDifference)}
               </p>
             </div>
 
@@ -436,10 +413,7 @@ const Dashboard = () => {
       <section className="overflow-hidden rounded-xl border border-white/10 bg-[#1C2028]">
         <div className="flex flex-col gap-3 border-b border-white/10 p-5 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h3 className="font-semibold">
-              Recent Transactions
-            </h3>
-
+            <h3 className="font-semibold">Recent Transactions</h3>
             <p className="mt-1 text-xs text-white/40">
               Latest financial activities on the platform
             </p>
@@ -468,51 +442,68 @@ const Dashboard = () => {
             </thead>
 
             <tbody>
-              {transactions.map((transaction) => (
-                <tr
-                  key={transaction.id}
-                  className="border-b border-white/5 last:border-0 transition hover:bg-white/[0.02]"
-                >
-                  <td className="px-5 py-4 text-xs font-medium text-white/80">
-                    {transaction.id}
-                  </td>
+              {recentTransactions.length > 0 ? (
+                recentTransactions.map((transaction) => (
+                  <tr
+                    key={transaction.id}
+                    className="border-b border-white/5 last:border-0 transition hover:bg-white/[0.02]"
+                  >
+                    <td className="px-5 py-4 text-xs font-medium text-white/80">
+                      {transaction.id}
+                    </td>
 
-                  <td className="px-5 py-4">
-                    <p className="text-sm font-medium">
-                      {transaction.name}
-                    </p>
-                  </td>
+                    <td className="px-5 py-4">
+                      <p className="text-sm font-medium">
+                        {transaction.name}
+                      </p>
+                      <p className="mt-1 text-xs text-white/35">
+                        {transaction.email}
+                      </p>
+                    </td>
 
-                  <td className="px-5 py-4">
-                    <span className="text-xs text-white/60">
-                      {transaction.type}
-                    </span>
-                    <p className="mt-1 text-[11px] text-white/35">
-                      {transaction.asset}
-                    </p>
-                  </td>
+                    <td className="px-5 py-4">
+                      <span className="text-xs text-white/60">
+                        {transaction.type}
+                      </span>
+                      <p className="mt-1 text-[11px] text-white/35">
+                        {transaction.asset}
+                      </p>
+                    </td>
 
-                  <td className="px-5 py-4 text-sm font-semibold">
-                    {transaction.amount}
-                  </td>
+                    <td className="px-5 py-4 text-sm font-semibold">
+                      {formatUSD(transaction.amount)}
+                    </td>
 
-                  <td className="px-5 py-4 text-xs text-white/45">
-                    {transaction.date}
-                  </td>
+                    <td className="px-5 py-4 text-xs text-white/45">
+                      {formatDate(transaction.date)}
+                    </td>
 
-                  <td className="px-5 py-4">
-                    <span
-                      className={`inline-flex rounded-full px-3 py-1 text-[11px] font-semibold ${
-                        transaction.status === "Completed"
-                          ? "bg-emerald-400/10 text-emerald-400"
-                          : "bg-amber-400/10 text-amber-400"
-                      }`}
-                    >
-                      {transaction.status}
-                    </span>
+                    <td className="px-5 py-4">
+                      <span
+                        className={`inline-flex rounded-full px-3 py-1 text-[11px] font-semibold ${
+                          transaction.status === "Completed"
+                            ? "bg-emerald-400/10 text-emerald-400"
+                            : transaction.status === "Rejected" ||
+                                transaction.status === "Failed"
+                              ? "bg-red-400/10 text-red-400"
+                              : "bg-amber-400/10 text-amber-400"
+                        }`}
+                      >
+                        {transaction.status}
+                      </span>
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td
+                    colSpan={6}
+                    className="px-5 py-8 text-center text-sm text-white/40"
+                  >
+                    No recent transactions found.
                   </td>
                 </tr>
-              ))}
+              )}
             </tbody>
           </table>
         </div>
@@ -522,10 +513,7 @@ const Dashboard = () => {
       <section className="rounded-xl border border-white/10 bg-[#1C2028]">
         <div className="flex items-center justify-between border-b border-white/10 p-5">
           <div>
-            <h3 className="font-semibold">
-              Recently Registered Users
-            </h3>
-
+            <h3 className="font-semibold">Recently Registered Users</h3>
             <p className="mt-1 text-xs text-white/40">
               Latest members who joined AvendCrest
             </p>
@@ -541,45 +529,48 @@ const Dashboard = () => {
         </div>
 
         <div className="divide-y divide-white/5">
-          {recentUsers.map((user) => (
-            <div
-              key={user.email}
-              className="flex items-center justify-between gap-3 p-4 sm:px-5"
-            >
-              <div className="flex min-w-0 items-center gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#E1161F]/10 text-xs font-bold text-[#E1161F]">
-                  {user.initials}
+          {recentUsers.length > 0 ? (
+            recentUsers.map((user) => (
+              <div
+                key={user.id}
+                className="flex items-center justify-between gap-3 p-4 sm:px-5"
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#E1161F]/10 text-xs font-bold text-[#E1161F]">
+                    {user.initials}
+                  </div>
+
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium">
+                      {user.name}
+                    </p>
+                    <p className="truncate text-xs text-white/40">
+                      {user.email}
+                    </p>
+                  </div>
                 </div>
 
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium">
-                    {user.name}
-                  </p>
-
-                  <p className="truncate text-xs text-white/40">
-                    {user.email}
+                <div className="hidden shrink-0 text-right sm:block">
+                  <span className="rounded-full bg-white/10 px-3 py-1 text-[11px] font-semibold text-white/60">
+                    {user.status}
+                  </span>
+                  <p className="mt-2 text-[11px] text-white/35">
+                    {formatDate(user.date)}
                   </p>
                 </div>
-              </div>
 
-              <div className="hidden shrink-0 text-right sm:block">
-                <span className="rounded-full bg-emerald-400/10 px-3 py-1 text-[11px] font-semibold text-emerald-400">
+                <span className="shrink-0 text-xs text-white/50 sm:hidden">
                   {user.status}
                 </span>
-
-                <p className="mt-2 text-[11px] text-white/35">
-                  {user.date}
-                </p>
               </div>
-
-              <span className="shrink-0 text-xs text-emerald-400 sm:hidden">
-                {user.status}
-              </span>
-            </div>
-          ))}
+            ))
+          ) : (
+            <p className="p-5 text-sm text-white/40">
+              No registered users found.
+            </p>
+          )}
         </div>
       </section>
-
     </div>
   );
 };
