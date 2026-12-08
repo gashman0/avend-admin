@@ -165,3 +165,54 @@ export interface AdminDashboardResponse {
   recentTransactions: AdminRecentTransaction[];
   recentUsers: AdminRecentUser[];
 }
+
+
+export type AdminUserStatus = "Active" | "Inactive" | "Suspended";
+
+// Individual registered user
+export interface AdminUser {
+  id: string;
+  name: string;
+  email: string;
+  username: string;
+  country: string;
+  phone: string;
+  joined: string;
+  balance: number;
+  invested: number;
+  status: AdminUserStatus;
+}
+
+// Overall user statistics
+export interface AdminUsersStatistics {
+  totalUsers: number;
+  activeUsers: number;
+  inactiveUsers: number;
+  suspendedUsers: number;
+}
+
+// Pagination information
+export interface AdminUsersPagination {
+  page: number;
+  limit: number;
+  totalUsers: number;
+  totalPages: number;
+  hasNextPage: boolean;
+  hasPreviousPage: boolean;
+}
+
+// Complete admin users API response
+export interface GetUsersResponse {
+  success: boolean;
+  statistics: AdminUsersStatistics;
+  pagination: AdminUsersPagination;
+  users: AdminUser[];
+}
+
+// Optional query parameters for fetching users
+export interface GetUsersParams {
+  page?: number;
+  limit?: number;
+  search?: string;
+  status?: AdminUserStatus | "All";
+}
