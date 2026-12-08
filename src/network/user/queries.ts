@@ -1,6 +1,7 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import {
   me,
+  users,
   deposits,
   depositDetail,
   approveDeposit,
@@ -14,6 +15,8 @@ import type {
   DepositDetailsResponse,
   RejectDepositPayload,
   AdminDashboardResponse,
+  GetUsersResponse,
+  GetUsersParams
 } from "./types";
 import { AxiosError } from "axios";
 
@@ -24,6 +27,17 @@ export const useMe = () => {
     retry: false,
     staleTime: 1000 * 60 * 5,
     refetchOnWindowFocus: false,
+  });
+};
+
+export const useUsers = (params: GetUsersParams) => {
+  return useQuery<GetUsersResponse>({
+    queryKey: [queryKeys.users.getUsers, params],
+    queryFn: () =>users(params),
+    retry: false,
+    staleTime: 1000 * 60 * 5,
+    refetchInterval: false,
+    placeholderData: keepPreviousData,
   });
 };
 

@@ -1,6 +1,6 @@
 import api from "../../api/axios";
 import routes from "../routes";
-import type{ RejectDepositPayload } from "./types";
+import type{ RejectDepositPayload, GetUsersParams } from "./types";
 
 
 
@@ -14,6 +14,14 @@ export const me = async () => {
         throw error;
     }
 }
+
+export const users = async (params: GetUsersParams) => {
+  const response = await api.get(routes.dashboard.users, {
+    params,
+  });
+
+  return response.data;
+};
 
 export const deposits = async () => {
     try {
