@@ -12,6 +12,7 @@ import {
   Activity,
   ExternalLink,
   RefreshCw,
+  Loader2,
 } from "lucide-react";
 
 import { Link } from "react-router-dom";
@@ -40,9 +41,9 @@ const Dashboard = () => {
 
   if (isLoading) {
     return (
-      <div className="flex min-h-[300px] items-center justify-center text-white/50">
-        <RefreshCw size={20} className="mr-2 animate-spin" />
-        Loading dashboard...
+      <div className="flex min-h-[300px] items-center justify-center text-white/60">
+        <Loader2 size={25} className="animate-spin text-[#E1161F]" />
+        <span className="ml-3 text-sm">Loading dashboard...</span>
       </div>
     );
   }
