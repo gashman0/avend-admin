@@ -27,7 +27,8 @@ export const deposits = async () => {
 
 export const depositDetail = async (depositId: string) => {
   const response = await api.get(
-    `/deposits/${depositId}`
+    `/admin/deposits/${depositId}`
+    // routes.dashboard.deposit
   );
 
   return response.data;
@@ -35,7 +36,7 @@ export const depositDetail = async (depositId: string) => {
 
 export const approveDeposit = async (depositId: string) => {
   const response = await api.patch(
-    `/deposits/${depositId}/approve`
+    `/admin/deposits/${depositId}/approve`
   );
 
   return response.data;
@@ -46,7 +47,7 @@ export const rejectDeposit = async (
   payload: RejectDepositPayload
 ) => {
   const response = await api.patch(
-    `/deposits/${depositId}/reject`,
+    `/admin/deposits/${depositId}/reject`,
     payload
   );
 
