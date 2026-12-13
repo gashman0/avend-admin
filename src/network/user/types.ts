@@ -216,3 +216,133 @@ export interface GetUsersParams {
   search?: string;
   status?: AdminUserStatus | "All";
 }
+
+
+
+// ==========================================
+// WITHDRAWALS
+// ==========================================
+
+export type WithdrawalStatus =
+  | "pending"
+  | "processing"
+  | "completed"
+  | "rejected"
+  | "failed";
+
+export interface Withdrawal {
+  id: string;
+  withdrawalId: string;
+
+  user: string;
+  email: string;
+
+  asset: CryptoAsset;
+  network: string;
+  networkCode: string;
+
+  destinationAddress: string;
+
+  // Gross amount requested
+  amount: number;
+
+  // Fee deducted from gross amount
+  feeAmount: number;
+
+  // Net amount sent to the investor
+  netAmount: number;
+
+  // USD snapshots
+  priceUSD: number;
+  amountUSD: number;
+  feeAmountUSD: number;
+  netAmountUSD: number;
+
+  status: WithdrawalStatus;
+
+  txHash: string | null;
+
+  rejectionReason: string;
+  failureReason: string;
+
+  reviewedBy: {
+    _id: string;
+    name: string;
+    email: string;
+  } | null;
+
+  reviewedAt: string | null;
+  completedAt: string | null;
+
+  date: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface WithdrawalSummary {
+  totalRequests: number;
+  pending: number;
+  processing: number;
+  completed: number;
+  rejected: number;
+  failed: number;
+  pendingValueUSD: number;
+}
+
+export interface WithdrawalPagination {
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+export interface GetWithdrawalsParams {
+  search?: string;
+  asset?: CryptoAsset | "All";
+  status?: WithdrawalStatus | "All";
+  page?: number;
+  limit?: number;
+}
+
+export interface GetAllWithdrawalsResponse {
+  success: boolean;
+  summary: WithdrawalSummary;
+  pagination: WithdrawalPagination;
+  withdrawals: Withdrawal[];
+}
+
+export interface WithdrawalDetailsResponse {
+  success: boolean;
+  withdrawal: Withdrawal & {
+    userId: string | null;
+  };
+}
+
+export interface WithdrawalActionResponse {
+  success: boolean;
+  message: string;
+  withdrawal: {
+    id?: string;
+    withdrawalId: string;
+    status: WithdrawalStatus;
+    txHash?: string | null;
+    completedAt?: string | null;
+    refundAmount?: number;
+    asset?: CryptoAsset;
+    walletBalance?: number;
+    walletTotalBalanceUSD?: number;
+    reviewedAt?: string;
+  };
+}
+
+export interface CompleteWithdrawalPayload {
+  txHash: string;
+}
+
+export interface RejectWithdrawalPayload {
+  reason: string;
+}
+
+export interface FailWithdrawalPayload {
+  reason: string;
+}

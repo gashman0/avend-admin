@@ -1,6 +1,6 @@
 import api from "../../api/axios";
 import routes from "../routes";
-import type{ RejectDepositPayload, GetUsersParams } from "./types";
+import type{ RejectDepositPayload, GetUsersParams, GetWithdrawalsParams, CompleteWithdrawalPayload, RejectWithdrawalPayload, FailWithdrawalPayload } from "./types";
 
 
 
@@ -71,3 +71,83 @@ export const dashboard = async () => {
     throw error;
   }
 }
+
+
+// ==========================================
+// WITHDRAWALS
+// ==========================================
+
+// Get all withdrawals
+export const withdrawals = async (params: GetWithdrawalsParams) => {
+  const response = await api.get(routes.dashboard.withdrawals, {
+    params,
+  });
+
+  return response.data;
+};
+
+// Get withdrawal details
+export const withdrawalDetail = async (withdrawalId: string) => {
+  const url = routes.dashboard.withdrawal.replace(":id", withdrawalId);
+
+  const response = await api.get(url);
+
+  return response.data;
+};
+
+// Move withdrawal to processing
+export const processWithdrawal = async (withdrawalId: string) => {
+  const url = routes.dashboard.processWithdrawal.replace(
+    ":id",
+    withdrawalId
+  );
+
+  const response = await api.patch(url);
+
+  return response.data;
+};
+
+// Complete withdrawal with blockchain transaction hash
+export const completeWithdrawal = async (
+  withdrawalId: string,
+  payload: CompleteWithdrawalPayload
+) => {
+  const url = routes.dashboard.completeWithdrawal.replace(
+    ":id",
+    withdrawalId
+  );
+
+  const response = await api.patch(url, payload);
+
+  return response.data;
+};
+
+// Reject pending withdrawal
+export const rejectWithdrawal = async (
+  withdrawalId: string,
+  payload: RejectWithdrawalPayload
+) => {
+  const url = routes.dashboard.rejectWithdrawal.replace(
+    ":id",
+    withdrawalId
+  );
+
+  const response = await api.patch(url, payload);
+
+  return response.data;
+};
+
+// Mark processing withdrawal as failed
+export const failWithdrawal = async (
+  withdrawalId: string,
+  payload: FailWithdrawalPayload
+) => {
+  const url = routes.dashboard.failWithdrawal.replace(
+    ":id",
+    withdrawalId
+  );
+
+  const response = await api.patch(url, payload);
+
+  return response.data;
+};

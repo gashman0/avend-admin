@@ -13,6 +13,13 @@ const routes = {
         approveDeposit: '/admin/deposits/:id/approve',
         rejectDeposit: '/admin/deposits/:id/reject',
 
+        withdrawals: "/admin/withdrawals",
+        withdrawal: "/admin/withdrawals/:id",
+        processWithdrawal: "/admin/withdrawals/:id/process",
+        completeWithdrawal: "/admin/withdrawals/:id/complete",
+        rejectWithdrawal: "/admin/withdrawals/:id/reject",
+        failWithdrawal: "/admin/withdrawals/:id/fail",
+
         dashboard: '/admin/dashboard',
         
     }
