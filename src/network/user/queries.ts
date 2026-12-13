@@ -6,7 +6,13 @@ import {
   depositDetail,
   approveDeposit,
   rejectDeposit,
-  dashboard
+  dashboard,
+  withdrawals,
+  withdrawalDetail,
+  processWithdrawal,
+  completeWithdrawal,
+  rejectWithdrawal,
+  failWithdrawal,
 } from ".";
 import queryKeys from "../query-keys";
 import type {
@@ -16,7 +22,12 @@ import type {
   RejectDepositPayload,
   AdminDashboardResponse,
   GetUsersResponse,
-  GetUsersParams
+  GetUsersParams,
+  GetAllWithdrawalsResponse, 
+  WithdrawalActionResponse,
+  GetWithdrawalsParams,
+  WithdrawalDetailsResponse,
+  CompleteWithdrawalPayload,
 } from "./types";
 import { AxiosError } from "axios";
 
@@ -127,3 +138,155 @@ export const useDashboard = () => {
     refetchOnWindowFocus: false,
   })
 }
+
+
+// ==========================================
+// WITHDRAWAL QUERIES
+// ==========================================
+
+// Get all withdrawals
+export const useWithdrawals = (params: GetWithdrawalsParams) => {
+  return useQuery<GetAllWithdrawalsResponse>({
+    queryKey: [queryKeys.users.getWithdrawals, params],
+    queryFn: () => withdrawals(params),
+    retry: false,
+    staleTime: 1000 * 60 * 5,
+    refetchInterval: false,
+    placeholderData: keepPreviousData,
+  });
+};
+
+// Get withdrawal details
+export const useWithdrawalDetail = (withdrawalId: string) => {
+  return useQuery<WithdrawalDetailsResponse>({
+    queryKey: [
+      queryKeys.users.getWithdrawalDetail,
+      withdrawalId,
+    ],
+    queryFn: () => withdrawalDetail(withdrawalId),
+    enabled: !!withdrawalId,
+    retry: false,
+    staleTime: 1000 * 60 * 5,
+    refetchOnWindowFocus: false,
+  });
+};
+
+// Shared cache invalidation
+const invalidateWithdrawalQueries = async (
+  queryClient: ReturnType<typeof useQueryClient>,
+  withdrawalId?: string
+) => {
+  await Promise.all([
+    queryClient.invalidateQueries({
+      queryKey: [queryKeys.users.getWithdrawals],
+    }),
+
+    queryClient.invalidateQueries({
+      queryKey: [queryKeys.users.getAdminDashboard],
+    }),
+
+    ...(withdrawalId
+      ? [
+          queryClient.invalidateQueries({
+            queryKey: [
+              queryKeys.users.getWithdrawalDetail,
+              withdrawalId,
+            ],
+          }),
+        ]
+      : []),
+  ]);
+};
+
+// Move withdrawal to processing
+export const useProcessWithdrawal = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation<
+    WithdrawalActionResponse,
+    AxiosError<{ message: string }>,
+    { withdrawalId: string }
+  >({
+    mutationFn: ({ withdrawalId }) =>
+      processWithdrawal(withdrawalId),
+
+    onSuccess: async (_, variables) => {
+      await invalidateWithdrawalQueries(
+        queryClient,
+        variables.withdrawalId
+      );
+    },
+  });
+};
+
+// Complete withdrawal
+export const useCompleteWithdrawal = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation<
+    WithdrawalActionResponse,
+    AxiosError<{ message: string }>,
+    {
+      withdrawalId: string;
+      payload: CompleteWithdrawalPayload;
+    }
+  >({
+    mutationFn: ({ withdrawalId, payload }) =>
+      completeWithdrawal(withdrawalId, payload),
+
+    onSuccess: async (_, variables) => {
+      await invalidateWithdrawalQueries(
+        queryClient,
+        variables.withdrawalId
+      );
+    },
+  });
+};
+
+// Reject withdrawal
+export const useRejectWithdrawal = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation<
+    WithdrawalActionResponse,
+    AxiosError<{ message: string }>,
+    {
+      withdrawalId: string;
+      reason: string;
+    }
+  >({
+    mutationFn: ({ withdrawalId, reason }) =>
+      rejectWithdrawal(withdrawalId, { reason }),
+
+    onSuccess: async (_, variables) => {
+      await invalidateWithdrawalQueries(
+        queryClient,
+        variables.withdrawalId
+      );
+    },
+  });
+};
+
+// Mark withdrawal as failed
+export const useFailWithdrawal = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation<
+    WithdrawalActionResponse,
+    AxiosError<{ message: string }>,
+    {
+      withdrawalId: string;
+      reason: string;
+    }
+  >({
+    mutationFn: ({ withdrawalId, reason }) =>
+      failWithdrawal(withdrawalId, { reason }),
+
+    onSuccess: async (_, variables) => {
+      await invalidateWithdrawalQueries(
+        queryClient,
+        variables.withdrawalId
+      );
+    },
+  });
+};

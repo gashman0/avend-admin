@@ -5,6 +5,9 @@ const queryKeys = {
         getDeposits: ['deposits', 'getDeposits'] as const,
         getDepositDetail: ['depositDetail', 'getDepositDetail'] as const,
 
+        getWithdrawals: ["withdrawals", "getWithdrawals"] as const,
+        getWithdrawalDetail: ["withdrawalDetail", "getWithdrawalDetail"] as const,
+
         getAdminDashboard: ['adminDashboard', 'getAdminDashboard'] as const,
     },
 }
