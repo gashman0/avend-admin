@@ -1,5 +1,4 @@
-
-import { useMemo, useState } from "react";
+import { useState, type FormEvent } from "react";
 import {
   Plus,
   Search,
@@ -12,164 +11,179 @@ import {
   Clock,
   Wallet,
   TrendingUp,
-  CalendarDays,
   AlertTriangle,
   ChevronLeft,
   ChevronRight,
   RefreshCw,
-  Bitcoin,
-  Coins,
-  CircleDollarSign,
+  Star,
+  ToggleLeft,
+  ToggleRight,
 } from "lucide-react";
+import { AxiosError } from "axios";
 
-type CryptoAsset = "BTC" | "ETH" | "USDT" | "BNB" | "SOL";
+import {
+  useDeleteInvestmentPlan,
+  useUpdateInvestmentPlan,
+  useUpdateInvestmentPlanStatus,
+  useCreateInvestmentPlan,
+  useInvestmentPlans,
+} from "../../network/user/queries";
 
-type InvestmentPlan = {
-  id: string;
-  name: string;
-  description: string;
-  minAmount: number;
-  maxAmount: number;
-  dailyROI: number;
-  durationDays: number;
-  supportedAssets: CryptoAsset[];
-  status: "Active" | "Inactive";
-  createdAt: string;
-};
+import type {
+  InvestmentPlan,
+  InvestmentPlanStatus,
+  CreateInvestmentPlanPayload,
+  UpdateInvestmentPlanPayload,
+} from "../../network/user/types";
+
+// ==========================================
+// TYPES
+// ==========================================
 
 type PlanFormData = {
   name: string;
   description: string;
-  minAmount: string;
-  maxAmount: string;
-  dailyROI: string;
+  minInvestment: string;
+  maxInvestment: string;
+  dailyRoi: string;
   durationDays: string;
-  supportedAssets: CryptoAsset[];
-};
-
-const initialPlans: InvestmentPlan[] = [
-  {
-    id: "PLAN-001",
-    name: "Starter Plan",
-    description: "An entry-level plan for investors getting started.",
-    minAmount: 100,
-    maxAmount: 999,
-    dailyROI: 1,
-    durationDays: 30,
-    supportedAssets: ["BTC", "ETH", "USDT"],
-    status: "Active",
-    createdAt: "Nov 01, 2026",
-  },
-  {
-    id: "PLAN-002",
-    name: "Growth Plan",
-    description: "A plan for investors looking for a larger allocation.",
-    minAmount: 1000,
-    maxAmount: 4999,
-    dailyROI: 2,
-    durationDays: 30,
-    supportedAssets: ["BTC", "ETH", "USDT", "BNB"],
-    status: "Active",
-    createdAt: "Nov 02, 2026",
-  },
-  {
-    id: "PLAN-003",
-    name: "Premium Plan",
-    description: "A higher-tier investment plan.",
-    minAmount: 5000,
-    maxAmount: 25000,
-    dailyROI: 3,
-    durationDays: 30,
-    supportedAssets: ["BTC", "ETH", "USDT", "BNB", "SOL"],
-    status: "Active",
-    createdAt: "Nov 03, 2026",
-  },
-];
-
-const supportedAssets: CryptoAsset[] = [
-  "BTC",
-  "ETH",
-  "USDT",
-  "BNB",
-  "SOL",
-];
-
-const assetStyles: Record<CryptoAsset, string> = {
-  BTC: "bg-orange-500/10 text-orange-400 border-orange-500/20",
-  ETH: "bg-indigo-500/10 text-indigo-400 border-indigo-500/20",
-  USDT: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
-  BNB: "bg-yellow-500/10 text-yellow-400 border-yellow-500/20",
-  SOL: "bg-purple-500/10 text-purple-400 border-purple-500/20",
+  features: string;
+  featured: boolean;
 };
 
 const emptyForm: PlanFormData = {
   name: "",
   description: "",
-  minAmount: "",
-  maxAmount: "",
-  dailyROI: "",
+  minInvestment: "",
+  maxInvestment: "",
+  dailyRoi: "",
   durationDays: "",
-  supportedAssets: ["USDT"],
+  features: "",
+  featured: false,
 };
 
-const formatUSD = (amount: number) =>
-  amount.toLocaleString("en-US", {
+// ==========================================
+// HELPERS
+// ==========================================
+
+const formatUSD = (amount: number | null | undefined) =>
+  Number(amount ?? 0).toLocaleString("en-US", {
     style: "currency",
     currency: "USD",
     maximumFractionDigits: 2,
   });
 
-export default function InvestmentPlan() {
-  const [plans, setPlans] = useState<InvestmentPlan[]>(initialPlans);
+const formatDate = (date: string) => {
+  if (!date) return "—";
+
+  const parsedDate = new Date(date);
+
+  if (Number.isNaN(parsedDate.getTime())) return "—";
+
+  return parsedDate.toLocaleDateString("en-US", {
+    month: "short",
+    day: "2-digit",
+    year: "numeric",
+  });
+};
+
+const getErrorMessage = (
+  error: unknown,
+  fallback: string
+): string => {
+  if (error instanceof AxiosError) {
+    return (
+      error.response?.data?.message ||
+      error.message ||
+      fallback
+    );
+  }
+
+  return fallback;
+};
+
+// ==========================================
+// MAIN COMPONENT
+// ==========================================
+
+export default function InvestmentPlans() {
+  // Filters and pagination
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("All");
+  const [statusFilter, setStatusFilter] =
+    useState<InvestmentPlanStatus | "All">("All");
   const [currentPage, setCurrentPage] = useState(1);
 
-  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const itemsPerPage = 6;
+
+  // Modals
+  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [editingPlan, setEditingPlan] =
+    useState<InvestmentPlan | null>(null);
   const [selectedPlan, setSelectedPlan] =
     useState<InvestmentPlan | null>(null);
   const [planToDelete, setPlanToDelete] =
     useState<InvestmentPlan | null>(null);
 
+  // Form state
   const [form, setForm] = useState<PlanFormData>(emptyForm);
   const [formError, setFormError] = useState("");
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [actionError, setActionError] = useState("");
 
-  const itemsPerPage = 6;
+  // ==========================================
+  // API QUERIES
+  // ==========================================
 
-  const activeCount = plans.filter(
-    (plan) => plan.status === "Active"
-  ).length;
+  const {
+    data,
+    isLoading,
+    isError,
+    error,
+    isFetching,
+    refetch,
+  } = useInvestmentPlans({
+    page: currentPage,
+    limit: itemsPerPage,
+    search: search.trim(),
+    status: statusFilter,
+  });
 
-  const inactiveCount = plans.filter(
-    (plan) => plan.status === "Inactive"
-  ).length;
+  // ==========================================
+  // API MUTATIONS
+  // ==========================================
 
-  const filteredPlans = useMemo(() => {
-    return plans.filter((plan) => {
-      const query = search.toLowerCase();
+  const createMutation = useCreateInvestmentPlan();
+  const updateMutation = useUpdateInvestmentPlan();
+  const statusMutation = useUpdateInvestmentPlanStatus();
+  const deleteMutation = useDeleteInvestmentPlan();
 
-      const matchesSearch =
-        plan.name.toLowerCase().includes(query) ||
-        plan.id.toLowerCase().includes(query) ||
-        plan.description.toLowerCase().includes(query);
+  const isSubmitting =
+    createMutation.isPending || updateMutation.isPending;
 
-      const matchesStatus =
-        statusFilter === "All" || plan.status === statusFilter;
+  // ==========================================
+  // SERVER DATA
+  // ==========================================
 
-      return matchesSearch && matchesStatus;
-    });
-  }, [plans, search, statusFilter]);
+  const plans = data?.plans ?? [];
+  const statistics = data?.statistics;
 
-  const totalPages = Math.max(
-    1,
-    Math.ceil(filteredPlans.length / itemsPerPage)
+  const pagination = data?.pagination;
+
+  const totalPlans = pagination?.totalPlans ?? 0;
+  const totalPages = Math.max(pagination?.totalPages ?? 0, 1);
+
+  const firstItem =
+    totalPlans === 0
+      ? 0
+      : (currentPage - 1) * itemsPerPage + 1;
+
+  const lastItem = Math.min(
+    currentPage * itemsPerPage,
+    totalPlans
   );
 
-  const paginatedPlans = filteredPlans.slice(
-    (currentPage - 1) * itemsPerPage,
-    currentPage * itemsPerPage
-  );
+  // ==========================================
+  // FILTER HANDLERS
+  // ==========================================
 
   const resetFilters = () => {
     setSearch("");
@@ -177,15 +191,13 @@ export default function InvestmentPlan() {
     setCurrentPage(1);
   };
 
-  const closeCreateModal = () => {
-    setIsCreateOpen(false);
-    setForm(emptyForm);
-    setFormError("");
-  };
+  // ==========================================
+  // FORM HANDLERS
+  // ==========================================
 
   const updateForm = (
-    field: keyof Omit<PlanFormData, "supportedAssets">,
-    value: string
+    field: keyof PlanFormData,
+    value: string | boolean
   ) => {
     setForm((previous) => ({
       ...previous,
@@ -193,109 +205,225 @@ export default function InvestmentPlan() {
     }));
   };
 
-  const toggleAsset = (asset: CryptoAsset) => {
-    setForm((previous) => {
-      const exists = previous.supportedAssets.includes(asset);
-
-      return {
-        ...previous,
-        supportedAssets: exists
-          ? previous.supportedAssets.filter((item) => item !== asset)
-          : [...previous.supportedAssets, asset],
-      };
-    });
+  const openCreateModal = () => {
+    setEditingPlan(null);
+    setForm(emptyForm);
+    setFormError("");
+    setActionError("");
+    setIsFormOpen(true);
   };
 
-  const handleCreatePlan = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setFormError("");
+  const openEditModal = (plan: InvestmentPlan) => {
+    setEditingPlan(plan);
 
-    const minAmount = Number(form.minAmount);
-    const maxAmount = Number(form.maxAmount);
-    const dailyROI = Number(form.dailyROI);
+    setForm({
+      name: plan.name,
+      description: plan.description,
+      minInvestment: String(plan.minInvestment),
+      maxInvestment: String(plan.maxInvestment),
+      dailyRoi: String(plan.dailyRoi),
+      durationDays: String(plan.durationDays),
+      features: plan.features.join("\n"),
+      featured: plan.featured,
+    });
+
+    setFormError("");
+    setActionError("");
+    setSelectedPlan(null);
+    setIsFormOpen(true);
+  };
+
+  const closeFormModal = () => {
+    if (isSubmitting) return;
+
+    setIsFormOpen(false);
+    setEditingPlan(null);
+    setForm(emptyForm);
+    setFormError("");
+  };
+
+  const validateForm = (): CreateInvestmentPlanPayload | null => {
+    const name = form.name.trim();
+    const description = form.description.trim();
+
+    const minInvestment = Number(form.minInvestment);
+    const maxInvestment = Number(form.maxInvestment);
+    const dailyRoi = Number(form.dailyRoi);
     const durationDays = Number(form.durationDays);
 
-    if (!form.name.trim()) {
+    const features = form.features
+      .split("\n")
+      .map((feature) => feature.trim())
+      .filter(Boolean);
+
+    if (!name) {
       setFormError("Please enter a plan name.");
-      return;
+      return null;
+    }
+
+    if (!description) {
+      setFormError("Please enter a plan description.");
+      return null;
     }
 
     if (
-      !Number.isFinite(minAmount) ||
-      !Number.isFinite(maxAmount) ||
-      minAmount <= 0 ||
-      maxAmount < minAmount
+      !Number.isFinite(minInvestment) ||
+      minInvestment < 0
     ) {
-      setFormError(
-        "Enter valid investment limits. The maximum must be greater than or equal to the minimum."
-      );
-      return;
+      setFormError("Enter a valid minimum investment.");
+      return null;
     }
 
-    if (!Number.isFinite(dailyROI) || dailyROI <= 0) {
+    if (
+      !Number.isFinite(maxInvestment) ||
+      maxInvestment < 0 ||
+      maxInvestment < minInvestment
+    ) {
+      setFormError(
+        "Maximum investment cannot be lower than minimum investment."
+      );
+      return null;
+    }
+
+    if (!Number.isFinite(dailyRoi) || dailyRoi < 0) {
       setFormError("Enter a valid daily ROI percentage.");
-      return;
+      return null;
     }
 
     if (
       !Number.isInteger(durationDays) ||
-      durationDays <= 0
+      durationDays < 1
     ) {
-      setFormError("Duration must be a whole number of days.");
-      return;
+      setFormError(
+        "Duration must be a positive whole number of days."
+      );
+      return null;
     }
 
-    if (form.supportedAssets.length === 0) {
-      setFormError("Select at least one supported cryptocurrency.");
-      return;
-    }
-
-    setIsSubmitting(true);
-
-    // DEMO ONLY:
-    // Replace this local state update with your create-plan API mutation.
-    const newPlan: InvestmentPlan = {
-      id: `PLAN-${Date.now()}`,
-      name: form.name.trim(),
-      description: form.description.trim(),
-      minAmount,
-      maxAmount,
-      dailyROI,
+    return {
+      name,
+      description,
+      minInvestment,
+      maxInvestment,
+      dailyRoi,
       durationDays,
-      supportedAssets: form.supportedAssets,
-      status: "Active",
-      createdAt: new Date().toLocaleDateString("en-US", {
-        month: "short",
-        day: "2-digit",
-        year: "numeric",
-      }),
+      features,
+      featured: form.featured,
     };
-
-    setPlans((previous) => [newPlan, ...previous]);
-    setCurrentPage(1);
-    setSearch("");
-    setStatusFilter("All");
-    setIsSubmitting(false);
-    closeCreateModal();
   };
 
-  const handleDeletePlan = () => {
+  const handleSubmitPlan = async (
+    event: FormEvent<HTMLFormElement>
+  ) => {
+    event.preventDefault();
+    setFormError("");
+    setActionError("");
+
+    const payload = validateForm();
+
+    if (!payload) return;
+
+    try {
+      if (editingPlan) {
+        const updatePayload: UpdateInvestmentPlanPayload =
+          payload;
+
+        await updateMutation.mutateAsync({
+          planId: editingPlan.id,
+          payload: updatePayload,
+        });
+      } else {
+        await createMutation.mutateAsync(payload);
+      }
+
+      closeFormModal();
+      setCurrentPage(1);
+      setSearch("");
+      setStatusFilter("All");
+    } catch (error) {
+      setFormError(
+        getErrorMessage(
+          error,
+          editingPlan
+            ? "Failed to update investment plan."
+            : "Failed to create investment plan."
+        )
+      );
+    }
+  };
+
+  // ==========================================
+  // PLAN ACTIONS
+  // ==========================================
+
+  const handleToggleStatus = async (plan: InvestmentPlan) => {
+    setActionError("");
+
+    const newStatus: InvestmentPlanStatus =
+      plan.status === "active" ? "inactive" : "active";
+
+    try {
+      await statusMutation.mutateAsync({
+        planId: plan.id,
+        payload: {
+          status: newStatus,
+        },
+      });
+
+      if (selectedPlan?.id === plan.id) {
+        setSelectedPlan({
+          ...selectedPlan,
+          status: newStatus,
+        });
+      }
+    } catch (error) {
+      setActionError(
+        getErrorMessage(
+          error,
+          "Failed to update investment plan status."
+        )
+      );
+    }
+  };
+
+  const handleDeletePlan = async () => {
     if (!planToDelete) return;
 
-    // DEMO ONLY:
-    // Replace this local update with your delete-plan API mutation.
-    setPlans((previous) =>
-      previous.filter((plan) => plan.id !== planToDelete.id)
-    );
+    setActionError("");
 
-    setPlanToDelete(null);
-    setSelectedPlan(null);
-    setCurrentPage(1);
+    try {
+      await deleteMutation.mutateAsync({
+        planId: planToDelete.id,
+      });
+
+      setPlanToDelete(null);
+
+      if (selectedPlan?.id === planToDelete.id) {
+        setSelectedPlan(null);
+      }
+
+      // Avoid leaving the user on an empty page after deletion.
+      if (plans.length === 1 && currentPage > 1) {
+        setCurrentPage((page) => page - 1);
+      }
+    } catch (error) {
+      setActionError(
+        getErrorMessage(
+          error,
+          "Failed to delete investment plan."
+        )
+      );
+    }
   };
+
+  // ==========================================
+  // RENDER
+  // ==========================================
 
   return (
     <div className="space-y-6 pb-10">
-      {/* Page heading */}
+      {/* PAGE HEADING */}
+
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2">
@@ -309,16 +437,13 @@ export default function InvestmentPlan() {
           </div>
 
           <p className="mt-2 text-sm text-gray-400">
-            Create, manage, and monitor the investment plans available to investors.
+            Create, manage, and monitor the investment plans
+            available to investors.
           </p>
         </div>
 
         <button
-          onClick={() => {
-            setForm(emptyForm);
-            setFormError("");
-            setIsCreateOpen(true);
-          }}
+          onClick={openCreateModal}
           className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#E1161F] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-red-700"
         >
           <Plus size={17} />
@@ -326,30 +451,36 @@ export default function InvestmentPlan() {
         </button>
       </div>
 
-      {/* Demo notice */}
-      <div className="flex items-start gap-3 rounded-xl border border-amber-500/20 bg-amber-500/5 p-4">
-        <AlertTriangle
-          size={19}
-          className="mt-0.5 shrink-0 text-amber-400"
-        />
+      {/* ACTION ERROR */}
 
-        <div>
-          <p className="text-sm font-medium text-amber-300">
-            Illustrative plan configuration
-          </p>
-          <p className="mt-1 text-xs leading-5 text-gray-400">
-            The existing plans and their ROI rates are sample values, not approved
-            investment terms. Creating and deleting plans currently updates this
-            page only; backend persistence has not been connected.
-          </p>
+      {actionError && (
+        <div className="flex items-start justify-between gap-3 rounded-xl border border-red-500/20 bg-red-500/5 p-4">
+          <div className="flex items-start gap-2">
+            <AlertTriangle
+              size={17}
+              className="mt-0.5 shrink-0 text-red-400"
+            />
+
+            <p className="text-sm text-red-400">
+              {actionError}
+            </p>
+          </div>
+
+          <button
+            onClick={() => setActionError("")}
+            className="text-gray-400 hover:text-white"
+          >
+            <X size={16} />
+          </button>
         </div>
-      </div>
+      )}
 
-      {/* Summary cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      {/* SUMMARY CARDS */}
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           title="Total Plans"
-          value={plans.length}
+          value={statistics?.totalPlans ?? 0}
           description="All configured investment plans"
           icon={<Wallet size={19} />}
           iconColor="text-blue-400"
@@ -358,7 +489,7 @@ export default function InvestmentPlan() {
 
         <StatCard
           title="Active Plans"
-          value={activeCount}
+          value={statistics?.activePlans ?? 0}
           description="Plans available to investors"
           icon={<CheckCircle2 size={19} />}
           iconColor="text-emerald-400"
@@ -367,15 +498,25 @@ export default function InvestmentPlan() {
 
         <StatCard
           title="Inactive Plans"
-          value={inactiveCount}
-          description="Plans not currently available"
+          value={statistics?.inactivePlans ?? 0}
+          description="Plans unavailable to investors"
           icon={<Clock size={19} />}
           iconColor="text-amber-400"
           iconBg="bg-amber-500/10"
         />
+
+        <StatCard
+          title="Featured Plans"
+          value={statistics?.featuredPlans ?? 0}
+          description="Plans highlighted to investors"
+          icon={<Star size={19} />}
+          iconColor="text-purple-400"
+          iconBg="bg-purple-500/10"
+        />
       </div>
 
-      {/* Filters */}
+      {/* FILTERS */}
+
       <div className="rounded-xl border border-white/10 bg-[#1B1F27] p-4">
         <div className="mb-4 flex items-center gap-2 text-sm font-medium text-gray-300">
           <Filter size={16} />
@@ -396,7 +537,7 @@ export default function InvestmentPlan() {
                 setSearch(event.target.value);
                 setCurrentPage(1);
               }}
-              placeholder="Search by plan name or ID..."
+              placeholder="Search by plan name, description or ID..."
               className="w-full rounded-lg border border-white/10 bg-[#15181E] py-2.5 pl-10 pr-3 text-sm text-white outline-none placeholder:text-gray-500 focus:border-red-500/50"
             />
           </div>
@@ -404,14 +545,16 @@ export default function InvestmentPlan() {
           <select
             value={statusFilter}
             onChange={(event) => {
-              setStatusFilter(event.target.value);
+              setStatusFilter(
+                event.target.value as InvestmentPlanStatus | "All"
+              );
               setCurrentPage(1);
             }}
             className="w-full rounded-lg border border-white/10 bg-[#15181E] px-3 py-2.5 text-sm text-gray-300 outline-none focus:border-red-500/50"
           >
             <option value="All">All plan statuses</option>
-            <option value="Active">Active</option>
-            <option value="Inactive">Inactive</option>
+            <option value="active">Active</option>
+            <option value="inactive">Inactive</option>
           </select>
         </div>
 
@@ -426,270 +569,456 @@ export default function InvestmentPlan() {
         )}
       </div>
 
-      {/* Plan list */}
-      <div className="hidden overflow-hidden rounded-xl border border-white/10 bg-[#1B1F27] lg:block">
-        <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
-          <h2 className="font-semibold text-white">Available plans</h2>
-          <span className="text-xs text-gray-500">
-            {filteredPlans.length} plans found
-          </span>
-        </div>
+      {/* LOADING STATE */}
 
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[1000px] text-left">
-            <thead className="bg-[#15181E] text-xs uppercase tracking-wider text-gray-500">
-              <tr>
-                <th className="px-5 py-4 font-medium">Plan</th>
-                <th className="px-5 py-4 font-medium">Investment range</th>
-                <th className="px-5 py-4 font-medium">Daily ROI</th>
-                <th className="px-5 py-4 font-medium">Duration</th>
-                <th className="px-5 py-4 font-medium">Assets</th>
-                <th className="px-5 py-4 font-medium">Status</th>
-                <th className="px-5 py-4 text-right font-medium">Actions</th>
-              </tr>
-            </thead>
+      {isLoading && (
+        <div className="flex flex-col items-center justify-center rounded-xl border border-white/10 bg-[#1B1F27] px-4 py-16">
+          <RefreshCw
+            size={25}
+            className="animate-spin text-[#E1161F]"
+          />
 
-            <tbody className="divide-y divide-white/5">
-              {paginatedPlans.map((plan) => (
-                <tr
-                  key={plan.id}
-                  className="transition hover:bg-white/[0.02]"
-                >
-                  <td className="px-5 py-4">
-                    <p className="text-sm font-semibold text-white">
-                      {plan.name}
-                    </p>
-                    <p className="mt-1 text-xs text-gray-500">
-                      {plan.id}
-                    </p>
-                  </td>
-
-                  <td className="px-5 py-4">
-                    <p className="text-sm font-medium text-white">
-                      {formatUSD(plan.minAmount)} - {formatUSD(plan.maxAmount)}
-                    </p>
-                  </td>
-
-                  <td className="px-5 py-4">
-                    <span className="text-sm font-semibold text-emerald-400">
-                      {plan.dailyROI}%
-                    </span>
-                    <p className="mt-1 text-xs text-gray-500">Per day</p>
-                  </td>
-
-                  <td className="px-5 py-4 text-sm text-gray-300">
-                    {plan.durationDays} days
-                  </td>
-
-                  <td className="px-5 py-4">
-                    <div className="flex flex-wrap gap-1.5">
-                      {plan.supportedAssets.map((asset) => (
-                        <span
-                          key={asset}
-                          className={`rounded-md border px-2 py-1 text-[10px] font-semibold ${assetStyles[asset]}`}
-                        >
-                          {asset}
-                        </span>
-                      ))}
-                    </div>
-                  </td>
-
-                  <td className="px-5 py-4">
-                    <PlanStatusBadge status={plan.status} />
-                  </td>
-
-                  <td className="px-5 py-4">
-                    <div className="flex items-center justify-end gap-2">
-                      <button
-                        onClick={() => setSelectedPlan(plan)}
-                        title="View plan"
-                        className="rounded-lg border border-white/10 p-2 text-gray-400 transition hover:border-blue-500/40 hover:text-blue-400"
-                      >
-                        <Eye size={15} />
-                      </button>
-
-                      <button
-                        onClick={() => setSelectedPlan(plan)}
-                        title="Plan details"
-                        className="rounded-lg border border-white/10 p-2 text-gray-400 transition hover:border-white/30 hover:text-white"
-                      >
-                        <Pencil size={15} />
-                      </button>
-
-                      <button
-                        onClick={() => setPlanToDelete(plan)}
-                        title="Delete plan"
-                        className="rounded-lg border border-white/10 p-2 text-gray-400 transition hover:border-red-500/40 hover:text-red-400"
-                      >
-                        <Trash2 size={15} />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-
-              {paginatedPlans.length === 0 && (
-                <tr>
-                  <td
-                    colSpan={7}
-                    className="px-5 py-12 text-center text-sm text-gray-500"
-                  >
-                    No investment plans match your filters.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* Mobile plan cards */}
-      <div className="space-y-3 lg:hidden">
-        <div className="flex items-center justify-between">
-          <h2 className="font-semibold text-white">Available plans</h2>
-          <span className="text-xs text-gray-500">
-            {filteredPlans.length} plans
-          </span>
-        </div>
-
-        {paginatedPlans.length > 0 ? (
-          paginatedPlans.map((plan) => (
-            <div
-              key={plan.id}
-              className="rounded-xl border border-white/10 bg-[#1B1F27] p-4"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="text-sm font-semibold text-white">
-                    {plan.name}
-                  </p>
-                  <p className="mt-1 text-xs text-gray-500">{plan.id}</p>
-                </div>
-                <PlanStatusBadge status={plan.status} />
-              </div>
-
-              <div className="mt-4 grid grid-cols-2 gap-4">
-                <div>
-                  <p className="text-xs text-gray-500">Investment range</p>
-                  <p className="mt-1 text-sm font-medium text-white">
-                    {formatUSD(plan.minAmount)}
-                  </p>
-                  <p className="text-xs text-gray-400">
-                    to {formatUSD(plan.maxAmount)}
-                  </p>
-                </div>
-
-                <div>
-                  <p className="text-xs text-gray-500">Daily ROI</p>
-                  <p className="mt-1 text-sm font-semibold text-emerald-400">
-                    {plan.dailyROI}%
-                  </p>
-                </div>
-
-                <div>
-                  <p className="text-xs text-gray-500">Duration</p>
-                  <p className="mt-1 text-sm text-gray-300">
-                    {plan.durationDays} days
-                  </p>
-                </div>
-
-                <div>
-                  <p className="text-xs text-gray-500">Supported assets</p>
-                  <div className="mt-1 flex flex-wrap gap-1">
-                    {plan.supportedAssets.map((asset) => (
-                      <span
-                        key={asset}
-                        className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${assetStyles[asset]}`}
-                      >
-                        {asset}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-4 flex gap-2 border-t border-white/5 pt-3">
-                <button
-                  onClick={() => setSelectedPlan(plan)}
-                  className="flex flex-1 items-center justify-center gap-2 rounded-lg border border-white/10 py-2.5 text-xs font-medium text-gray-300 transition hover:bg-white/5"
-                >
-                  <Eye size={14} />
-                  View
-                </button>
-
-                <button
-                  onClick={() => setSelectedPlan(plan)}
-                  className="flex items-center justify-center rounded-lg border border-white/10 px-3 text-gray-400 transition hover:text-white"
-                  title="Plan details"
-                >
-                  <Pencil size={15} />
-                </button>
-
-                <button
-                  onClick={() => setPlanToDelete(plan)}
-                  className="flex items-center justify-center rounded-lg border border-white/10 px-3 text-red-400 transition hover:bg-red-500/10"
-                  title="Delete plan"
-                >
-                  <Trash2 size={15} />
-                </button>
-              </div>
-            </div>
-          ))
-        ) : (
-          <div className="rounded-xl border border-white/10 bg-[#1B1F27] px-4 py-12 text-center text-sm text-gray-500">
-            No investment plans match your filters.
-          </div>
-        )}
-      </div>
-
-      {/* Pagination */}
-      {filteredPlans.length > 0 && (
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-xs text-gray-500">
-            Showing{" "}
-            {Math.min(
-              (currentPage - 1) * itemsPerPage + 1,
-              filteredPlans.length
-            )}{" "}
-            to{" "}
-            {Math.min(
-              currentPage * itemsPerPage,
-              filteredPlans.length
-            )}{" "}
-            of {filteredPlans.length} plans
+          <p className="mt-4 text-sm text-gray-400">
+            Loading investment plans...
           </p>
-
-          <div className="flex items-center gap-2">
-            <button
-              disabled={currentPage === 1}
-              onClick={() => setCurrentPage((page) => page - 1)}
-              className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 text-gray-400 transition hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-30"
-            >
-              <ChevronLeft size={17} />
-            </button>
-
-            <span className="px-2 text-sm text-gray-400">
-              Page {currentPage} of {totalPages}
-            </span>
-
-            <button
-              disabled={currentPage === totalPages}
-              onClick={() => setCurrentPage((page) => page + 1)}
-              className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 text-gray-400 transition hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-30"
-            >
-              <ChevronRight size={17} />
-            </button>
-          </div>
         </div>
       )}
 
-      {/* Create plan modal */}
-      {isCreateOpen && (
+      {/* ERROR STATE */}
+
+      {isError && !isLoading && (
+        <div className="rounded-xl border border-red-500/20 bg-[#1B1F27] px-5 py-12 text-center">
+          <AlertTriangle
+            size={30}
+            className="mx-auto text-red-400"
+          />
+
+          <h3 className="mt-4 font-semibold text-white">
+            Unable to load investment plans
+          </h3>
+
+          <p className="mt-2 text-sm text-gray-400">
+            {getErrorMessage(
+              error,
+              "Something went wrong while fetching investment plans."
+            )}
+          </p>
+
+          <button
+            onClick={() => refetch()}
+            className="mt-5 inline-flex items-center gap-2 rounded-lg bg-[#E1161F] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-red-700"
+          >
+            <RefreshCw size={15} />
+            Try again
+          </button>
+        </div>
+      )}
+
+      {/* PLAN LIST */}
+
+      {!isLoading && !isError && (
+        <>
+          {/* DESKTOP TABLE */}
+
+          <div className="hidden overflow-hidden rounded-xl border border-white/10 bg-[#1B1F27] lg:block">
+            <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
+              <h2 className="font-semibold text-white">
+                Available plans
+              </h2>
+
+              <div className="flex items-center gap-3">
+                {isFetching && (
+                  <RefreshCw
+                    size={14}
+                    className="animate-spin text-gray-500"
+                  />
+                )}
+
+                <span className="text-xs text-gray-500">
+                  {totalPlans} plans found
+                </span>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[1050px] text-left">
+                <thead className="bg-[#15181E] text-xs uppercase tracking-wider text-gray-500">
+                  <tr>
+                    <th className="px-5 py-4 font-medium">
+                      Plan
+                    </th>
+
+                    <th className="px-5 py-4 font-medium">
+                      Investment range
+                    </th>
+
+                    <th className="px-5 py-4 font-medium">
+                      Daily ROI
+                    </th>
+
+                    <th className="px-5 py-4 font-medium">
+                      Duration
+                    </th>
+
+                    <th className="px-5 py-4 font-medium">
+                      Features
+                    </th>
+
+                    <th className="px-5 py-4 font-medium">
+                      Status
+                    </th>
+
+                    <th className="px-5 py-4 text-right font-medium">
+                      Actions
+                    </th>
+                  </tr>
+                </thead>
+
+                <tbody className="divide-y divide-white/5">
+                  {plans.map((plan) => (
+                    <tr
+                      key={plan.id}
+                      className="transition hover:bg-white/[0.02]"
+                    >
+                      <td className="px-5 py-4">
+                        <div className="flex items-center gap-2">
+                          <p className="text-sm font-semibold text-white">
+                            {plan.name}
+                          </p>
+
+                          {plan.featured && (
+                            <Star
+                              size={13}
+                              className="fill-yellow-400 text-yellow-400"
+                            />
+                          )}
+                        </div>
+
+                        <p className="mt-1 max-w-[190px] truncate text-xs text-gray-500">
+                          {plan.description}
+                        </p>
+
+                        <p className="mt-1 text-[10px] text-gray-600">
+                          ID: {plan.id}
+                        </p>
+                      </td>
+
+                      <td className="px-5 py-4">
+                        <p className="text-sm font-medium text-white">
+                          {formatUSD(plan.minInvestment)}
+                        </p>
+
+                        <p className="mt-1 text-xs text-gray-500">
+                          to {formatUSD(plan.maxInvestment)}
+                        </p>
+                      </td>
+
+                      <td className="px-5 py-4">
+                        <span className="text-sm font-semibold text-emerald-400">
+                          {plan.dailyRoi}%
+                        </span>
+
+                        <p className="mt-1 text-xs text-gray-500">
+                          Per day
+                        </p>
+                      </td>
+
+                      <td className="px-5 py-4 text-sm text-gray-300">
+                        {plan.durationDays} days
+                      </td>
+
+                      <td className="px-5 py-4">
+                        <div className="max-w-[180px] space-y-1">
+                          {plan.features.length > 0 ? (
+                            <>
+                              {plan.features.slice(0, 2).map((feature, index) => (
+                                <p
+                                  key={`${plan.id}-${index}`}
+                                  className="truncate text-xs text-gray-400"
+                                  title={feature}
+                                >
+                                  • {feature}
+                                </p>
+                              ))}
+
+                              {plan.features.length > 2 && (
+                                <p className="text-[10px] text-gray-500">
+                                  +{plan.features.length - 2} more
+                                </p>
+                              )}
+                            </>
+                          ) : (
+                            <span className="text-xs text-gray-600">
+                              No features
+                            </span>
+                          )}
+                        </div>
+                      </td>
+
+                      <td className="px-5 py-4">
+                        <PlanStatusBadge status={plan.status} />
+                      </td>
+
+                      <td className="px-5 py-4">
+                        <div className="flex items-center justify-end gap-2">
+                          <button
+                            onClick={() => setSelectedPlan(plan)}
+                            title="View plan"
+                            className="rounded-lg border border-white/10 p-2 text-gray-400 transition hover:border-blue-500/40 hover:text-blue-400"
+                          >
+                            <Eye size={15} />
+                          </button>
+
+                          <button
+                            onClick={() => openEditModal(plan)}
+                            title="Edit plan"
+                            className="rounded-lg border border-white/10 p-2 text-gray-400 transition hover:border-white/30 hover:text-white"
+                          >
+                            <Pencil size={15} />
+                          </button>
+
+                          <button
+                            onClick={() => handleToggleStatus(plan)}
+                            disabled={statusMutation.isPending}
+                            title={
+                              plan.status === "active"
+                                ? "Deactivate plan"
+                                : "Activate plan"
+                            }
+                            className="rounded-lg border border-white/10 p-2 text-gray-400 transition hover:border-emerald-500/40 hover:text-emerald-400 disabled:opacity-40"
+                          >
+                            {plan.status === "active" ? (
+                              <ToggleRight size={17} />
+                            ) : (
+                              <ToggleLeft size={17} />
+                            )}
+                          </button>
+
+                          <button
+                            onClick={() => setPlanToDelete(plan)}
+                            title="Delete plan"
+                            className="rounded-lg border border-white/10 p-2 text-gray-400 transition hover:border-red-500/40 hover:text-red-400"
+                          >
+                            <Trash2 size={15} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+
+                  {plans.length === 0 && (
+                    <tr>
+                      <td
+                        colSpan={7}
+                        className="px-5 py-12 text-center text-sm text-gray-500"
+                      >
+                        No investment plans match your filters.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* MOBILE PLAN CARDS */}
+
+          <div className="space-y-3 lg:hidden">
+            <div className="flex items-center justify-between">
+              <h2 className="font-semibold text-white">
+                Available plans
+              </h2>
+
+              <span className="text-xs text-gray-500">
+                {totalPlans} plans
+              </span>
+            </div>
+
+            {plans.length > 0 ? (
+              plans.map((plan) => (
+                <div
+                  key={plan.id}
+                  className="rounded-xl border border-white/10 bg-[#1B1F27] p-4"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <p className="text-sm font-semibold text-white">
+                          {plan.name}
+                        </p>
+
+                        {plan.featured && (
+                          <Star
+                            size={13}
+                            className="fill-yellow-400 text-yellow-400"
+                          />
+                        )}
+                      </div>
+
+                      <p className="mt-1 text-xs text-gray-500">
+                        ID: {plan.id}
+                      </p>
+                    </div>
+
+                    <PlanStatusBadge status={plan.status} />
+                  </div>
+
+                  <p className="mt-3 text-xs leading-5 text-gray-400">
+                    {plan.description}
+                  </p>
+
+                  <div className="mt-4 grid grid-cols-2 gap-4">
+                    <div>
+                      <p className="text-xs text-gray-500">
+                        Investment range
+                      </p>
+
+                      <p className="mt-1 text-sm font-medium text-white">
+                        {formatUSD(plan.minInvestment)}
+                      </p>
+
+                      <p className="text-xs text-gray-400">
+                        to {formatUSD(plan.maxInvestment)}
+                      </p>
+                    </div>
+
+                    <div>
+                      <p className="text-xs text-gray-500">
+                        Daily ROI
+                      </p>
+
+                      <p className="mt-1 text-sm font-semibold text-emerald-400">
+                        {plan.dailyRoi}%
+                      </p>
+                    </div>
+
+                    <div>
+                      <p className="text-xs text-gray-500">
+                        Duration
+                      </p>
+
+                      <p className="mt-1 text-sm text-gray-300">
+                        {plan.durationDays} days
+                      </p>
+                    </div>
+
+                    <div>
+                      <p className="text-xs text-gray-500">
+                        Features
+                      </p>
+
+                      <p className="mt-1 text-sm text-gray-300">
+                        {plan.features.length} features
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="mt-4 flex gap-2 border-t border-white/5 pt-3">
+                    <button
+                      onClick={() => setSelectedPlan(plan)}
+                      className="flex flex-1 items-center justify-center gap-2 rounded-lg border border-white/10 py-2.5 text-xs font-medium text-gray-300 transition hover:bg-white/5"
+                    >
+                      <Eye size={14} />
+                      View
+                    </button>
+
+                    <button
+                      onClick={() => openEditModal(plan)}
+                      className="flex items-center justify-center rounded-lg border border-white/10 px-3 text-gray-400 transition hover:text-white"
+                      title="Edit plan"
+                    >
+                      <Pencil size={15} />
+                    </button>
+
+                    <button
+                      onClick={() => handleToggleStatus(plan)}
+                      disabled={statusMutation.isPending}
+                      className="flex items-center justify-center rounded-lg border border-white/10 px-3 text-gray-400 transition hover:text-emerald-400 disabled:opacity-40"
+                      title={
+                        plan.status === "active"
+                          ? "Deactivate plan"
+                          : "Activate plan"
+                      }
+                    >
+                      {plan.status === "active" ? (
+                        <ToggleRight size={17} />
+                      ) : (
+                        <ToggleLeft size={17} />
+                      )}
+                    </button>
+
+                    <button
+                      onClick={() => setPlanToDelete(plan)}
+                      className="flex items-center justify-center rounded-lg border border-white/10 px-3 text-red-400 transition hover:bg-red-500/10"
+                      title="Delete plan"
+                    >
+                      <Trash2 size={15} />
+                    </button>
+                  </div>
+                </div>
+              ))
+            ) : (
+              <div className="rounded-xl border border-white/10 bg-[#1B1F27] px-4 py-12 text-center text-sm text-gray-500">
+                No investment plans match your filters.
+              </div>
+            )}
+          </div>
+
+          {/* PAGINATION */}
+
+          {totalPlans > 0 && (
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-xs text-gray-500">
+                Showing {firstItem} to {lastItem} of {totalPlans} plans
+              </p>
+
+              <div className="flex items-center gap-2">
+                <button
+                  disabled={
+                    currentPage <= 1 || isFetching
+                  }
+                  onClick={() =>
+                    setCurrentPage((page) => Math.max(1, page - 1))
+                  }
+                  className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 text-gray-400 transition hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-30"
+                >
+                  <ChevronLeft size={17} />
+                </button>
+
+                <span className="px-2 text-sm text-gray-400">
+                  Page {currentPage} of {totalPages}
+                </span>
+
+                <button
+                  disabled={
+                    currentPage >= totalPages || isFetching
+                  }
+                  onClick={() =>
+                    setCurrentPage((page) =>
+                      Math.min(totalPages, page + 1)
+                    )
+                  }
+                  className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 text-gray-400 transition hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-30"
+                >
+                  <ChevronRight size={17} />
+                </button>
+              </div>
+            </div>
+          )}
+        </>
+      )}
+
+      {/* CREATE / EDIT PLAN MODAL */}
+
+      {isFormOpen && (
         <div
           className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-black/75 p-3 backdrop-blur-sm sm:p-5"
           onMouseDown={(event) => {
-            if (event.target === event.currentTarget && !isSubmitting) {
-              closeCreateModal();
+            if (
+              event.target === event.currentTarget &&
+              !isSubmitting
+            ) {
+              closeFormModal();
             }
           }}
         >
@@ -697,44 +1026,56 @@ export default function InvestmentPlan() {
             <div className="flex items-center justify-between border-b border-white/10 px-5 py-4 sm:px-6">
               <div>
                 <h2 className="text-lg font-semibold text-white">
-                  Create investment plan
+                  {editingPlan
+                    ? "Edit investment plan"
+                    : "Create investment plan"}
                 </h2>
+
                 <p className="mt-1 text-xs text-gray-500">
-                  Configure a new plan for investors.
+                  {editingPlan
+                    ? "Update the investment plan configuration."
+                    : "Configure a new plan for investors."}
                 </p>
               </div>
 
               <button
                 disabled={isSubmitting}
-                onClick={closeCreateModal}
+                onClick={closeFormModal}
                 className="rounded-lg p-2 text-gray-400 transition hover:bg-white/5 hover:text-white disabled:opacity-40"
               >
                 <X size={19} />
               </button>
             </div>
 
-            <form onSubmit={handleCreatePlan}>
+            <form onSubmit={handleSubmitPlan}>
               <div className="max-h-[70vh] space-y-5 overflow-y-auto p-5 sm:p-6">
+                {/* NAME */}
+
                 <div>
                   <label className="mb-2 block text-xs font-medium text-gray-400">
                     Plan name
                   </label>
+
                   <input
                     required
                     value={form.name}
                     onChange={(event) =>
                       updateForm("name", event.target.value)
                     }
-                    placeholder="e.g. Starter Plan"
+                    placeholder="e.g. Starter"
                     className="w-full rounded-lg border border-white/10 bg-[#15181E] px-3 py-3 text-sm text-white outline-none placeholder:text-gray-600 focus:border-red-500/50"
                   />
                 </div>
+
+                {/* DESCRIPTION */}
 
                 <div>
                   <label className="mb-2 block text-xs font-medium text-gray-400">
                     Plan description
                   </label>
+
                   <textarea
+                    required
                     rows={3}
                     value={form.description}
                     onChange={(event) =>
@@ -745,19 +1086,25 @@ export default function InvestmentPlan() {
                   />
                 </div>
 
+                {/* INVESTMENT VALUES */}
+
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div>
                     <label className="mb-2 block text-xs font-medium text-gray-400">
                       Minimum investment (USD)
                     </label>
+
                     <input
                       required
                       type="number"
-                      min="0.01"
+                      min="0"
                       step="any"
-                      value={form.minAmount}
+                      value={form.minInvestment}
                       onChange={(event) =>
-                        updateForm("minAmount", event.target.value)
+                        updateForm(
+                          "minInvestment",
+                          event.target.value
+                        )
                       }
                       placeholder="100"
                       className="w-full rounded-lg border border-white/10 bg-[#15181E] px-3 py-3 text-sm text-white outline-none placeholder:text-gray-600 focus:border-red-500/50"
@@ -768,16 +1115,20 @@ export default function InvestmentPlan() {
                     <label className="mb-2 block text-xs font-medium text-gray-400">
                       Maximum investment (USD)
                     </label>
+
                     <input
                       required
                       type="number"
-                      min="0.01"
+                      min="0"
                       step="any"
-                      value={form.maxAmount}
+                      value={form.maxInvestment}
                       onChange={(event) =>
-                        updateForm("maxAmount", event.target.value)
+                        updateForm(
+                          "maxInvestment",
+                          event.target.value
+                        )
                       }
-                      placeholder="1000"
+                      placeholder="999"
                       className="w-full rounded-lg border border-white/10 bg-[#15181E] px-3 py-3 text-sm text-white outline-none placeholder:text-gray-600 focus:border-red-500/50"
                     />
                   </div>
@@ -786,20 +1137,22 @@ export default function InvestmentPlan() {
                     <label className="mb-2 block text-xs font-medium text-gray-400">
                       Daily ROI (%)
                     </label>
+
                     <input
                       required
                       type="number"
-                      min="0.01"
+                      min="0"
                       step="any"
-                      value={form.dailyROI}
+                      value={form.dailyRoi}
                       onChange={(event) =>
-                        updateForm("dailyROI", event.target.value)
+                        updateForm("dailyRoi", event.target.value)
                       }
-                      placeholder="1"
+                      placeholder="0.5"
                       className="w-full rounded-lg border border-white/10 bg-[#15181E] px-3 py-3 text-sm text-white outline-none placeholder:text-gray-600 focus:border-red-500/50"
                     />
+
                     <p className="mt-1 text-[11px] text-gray-500">
-                      Enter the daily ROI percentage for this plan.
+                      Enter 0.5 for 0.5% daily ROI.
                     </p>
                   </div>
 
@@ -807,6 +1160,7 @@ export default function InvestmentPlan() {
                     <label className="mb-2 block text-xs font-medium text-gray-400">
                       Investment duration (days)
                     </label>
+
                     <input
                       required
                       type="number"
@@ -814,7 +1168,10 @@ export default function InvestmentPlan() {
                       step="1"
                       value={form.durationDays}
                       onChange={(event) =>
-                        updateForm("durationDays", event.target.value)
+                        updateForm(
+                          "durationDays",
+                          event.target.value
+                        )
                       }
                       placeholder="30"
                       className="w-full rounded-lg border border-white/10 bg-[#15181E] px-3 py-3 text-sm text-white outline-none placeholder:text-gray-600 focus:border-red-500/50"
@@ -822,42 +1179,60 @@ export default function InvestmentPlan() {
                   </div>
                 </div>
 
+                {/* FEATURES */}
+
                 <div>
-                  <p className="mb-3 text-xs font-medium text-gray-400">
-                    Supported cryptocurrencies
-                  </p>
+                  <label className="mb-2 block text-xs font-medium text-gray-400">
+                    Plan features
+                  </label>
 
-                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                    {supportedAssets.map((asset) => {
-                      const checked = form.supportedAssets.includes(asset);
+                  <textarea
+                    rows={5}
+                    value={form.features}
+                    onChange={(event) =>
+                      updateForm("features", event.target.value)
+                    }
+                    placeholder={
+                      "Daily ROI credits\n30-day investment period\nPrincipal returned at maturity\nDashboard investment tracking"
+                    }
+                    className="w-full resize-y rounded-lg border border-white/10 bg-[#15181E] p-3 text-sm text-white outline-none placeholder:text-gray-600 focus:border-red-500/50"
+                  />
 
-                      return (
-                        <button
-                          key={asset}
-                          type="button"
-                          onClick={() => toggleAsset(asset)}
-                          className={`flex items-center justify-between rounded-lg border p-3 text-sm transition ${
-                            checked
-                              ? "border-red-500/50 bg-red-500/10 text-white"
-                              : "border-white/10 bg-[#15181E] text-gray-400 hover:border-white/20"
-                          }`}
-                        >
-                          <span className="font-semibold">{asset}</span>
-                          {checked && (
-                            <CheckCircle2
-                              size={16}
-                              className="text-[#E1161F]"
-                            />
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  <p className="mt-2 text-[11px] text-gray-500">
-                    Select every cryptocurrency that investors may use for this plan.
+                  <p className="mt-1 text-[11px] text-gray-500">
+                    Enter one feature per line. These are displayed as
+                    benefits of the investment plan.
                   </p>
                 </div>
+
+                {/* FEATURED */}
+
+                <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-white/10 bg-[#15181E] p-4">
+                  <input
+                    type="checkbox"
+                    checked={form.featured}
+                    onChange={(event) =>
+                      updateForm("featured", event.target.checked)
+                    }
+                    className="mt-0.5 h-4 w-4 accent-[#E1161F]"
+                  />
+
+                  <span>
+                    <span className="block text-sm font-medium text-white">
+                      Featured plan
+                    </span>
+
+                    <span className="mt-1 block text-xs text-gray-500">
+                      Highlight this plan to investors.
+                    </span>
+                  </span>
+
+                  <Star
+                    size={17}
+                    className="ml-auto shrink-0 text-yellow-400"
+                  />
+                </label>
+
+                {/* FORM ERROR */}
 
                 {formError && (
                   <div className="rounded-lg border border-red-500/20 bg-red-500/5 p-3 text-xs leading-5 text-red-400">
@@ -866,12 +1241,14 @@ export default function InvestmentPlan() {
                 )}
               </div>
 
+              {/* FORM FOOTER */}
+
               <div className="flex flex-col-reverse gap-3 border-t border-white/10 p-5 sm:flex-row sm:justify-end sm:px-6">
                 <button
                   type="button"
                   disabled={isSubmitting}
-                  onClick={closeCreateModal}
-                  className="rounded-lg border border-white/10 px-4 py-2.5 text-sm font-medium text-gray-300 transition hover:bg-white/5"
+                  onClick={closeFormModal}
+                  className="rounded-lg border border-white/10 px-4 py-2.5 text-sm font-medium text-gray-300 transition hover:bg-white/5 disabled:opacity-40"
                 >
                   Cancel
                 </button>
@@ -883,13 +1260,22 @@ export default function InvestmentPlan() {
                 >
                   {isSubmitting ? (
                     <>
-                      <RefreshCw size={15} className="animate-spin" />
-                      Creating...
+                      <RefreshCw
+                        size={15}
+                        className="animate-spin"
+                      />
+
+                      {editingPlan
+                        ? "Saving changes..."
+                        : "Creating..."}
                     </>
                   ) : (
                     <>
                       <Plus size={16} />
-                      Create plan
+
+                      {editingPlan
+                        ? "Save changes"
+                        : "Create plan"}
                     </>
                   )}
                 </button>
@@ -899,7 +1285,8 @@ export default function InvestmentPlan() {
         </div>
       )}
 
-      {/* View plan modal */}
+      {/* VIEW PLAN MODAL */}
+
       {selectedPlan && (
         <div
           className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-black/75 p-3 backdrop-blur-sm sm:p-5"
@@ -915,6 +1302,7 @@ export default function InvestmentPlan() {
                 <h2 className="text-lg font-semibold text-white">
                   Plan details
                 </h2>
+
                 <p className="mt-1 text-xs text-gray-500">
                   {selectedPlan.id}
                 </p>
@@ -931,11 +1319,22 @@ export default function InvestmentPlan() {
             <div className="space-y-5 p-5">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <h3 className="text-xl font-semibold text-white">
-                    {selectedPlan.name}
-                  </h3>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-xl font-semibold text-white">
+                      {selectedPlan.name}
+                    </h3>
+
+                    {selectedPlan.featured && (
+                      <Star
+                        size={15}
+                        className="fill-yellow-400 text-yellow-400"
+                      />
+                    )}
+                  </div>
+
                   <p className="mt-2 text-sm leading-6 text-gray-400">
-                    {selectedPlan.description || "No description provided."}
+                    {selectedPlan.description ||
+                      "No description provided."}
                   </p>
                 </div>
 
@@ -945,49 +1344,108 @@ export default function InvestmentPlan() {
               <div className="grid grid-cols-2 gap-3">
                 <DetailCard
                   label="Minimum investment"
-                  value={formatUSD(selectedPlan.minAmount)}
+                  value={formatUSD(selectedPlan.minInvestment)}
                 />
+
                 <DetailCard
                   label="Maximum investment"
-                  value={formatUSD(selectedPlan.maxAmount)}
+                  value={formatUSD(selectedPlan.maxInvestment)}
                 />
+
                 <DetailCard
                   label="Daily ROI"
-                  value={`${selectedPlan.dailyROI}%`}
+                  value={`${selectedPlan.dailyRoi}%`}
                 />
+
                 <DetailCard
                   label="Duration"
                   value={`${selectedPlan.durationDays} days`}
                 />
               </div>
 
+              {/* FEATURES */}
+
               <div>
-                <p className="mb-2 text-xs font-medium text-gray-400">
-                  Supported assets
+                <p className="mb-3 text-xs font-medium text-gray-400">
+                  Plan features
                 </p>
-                <div className="flex flex-wrap gap-2">
-                  {selectedPlan.supportedAssets.map((asset) => (
-                    <span
-                      key={asset}
-                      className={`rounded-md border px-2.5 py-1 text-xs font-semibold ${assetStyles[asset]}`}
-                    >
-                      {asset}
-                    </span>
-                  ))}
-                </div>
+
+                {selectedPlan.features.length > 0 ? (
+                  <div className="space-y-2">
+                    {selectedPlan.features.map((feature, index) => (
+                      <div
+                        key={`${selectedPlan.id}-${index}`}
+                        className="flex items-start gap-2"
+                      >
+                        <CheckCircle2
+                          size={15}
+                          className="mt-0.5 shrink-0 text-emerald-400"
+                        />
+
+                        <p className="text-sm text-gray-300">
+                          {feature}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-sm text-gray-500">
+                    No features added.
+                  </p>
+                )}
               </div>
 
               <DetailRow
+                label="Featured"
+                value={selectedPlan.featured ? "Yes" : "No"}
+              />
+
+              <DetailRow
                 label="Created"
-                value={selectedPlan.createdAt}
+                value={formatDate(selectedPlan.createdAt)}
+              />
+
+              <DetailRow
+                label="Last updated"
+                value={formatDate(selectedPlan.updatedAt)}
               />
 
               <div className="rounded-lg border border-amber-500/20 bg-amber-500/5 p-3">
                 <p className="text-xs leading-5 text-gray-400">
-                  This is a read-only plan details view. Editing is not connected yet.
-                  Existing investments should retain their original plan terms even
-                  if the plan is later changed or removed from new subscriptions.
+                  Changes to a plan affect future investments.
+                  Existing investments retain their stored investment
+                  terms.
                 </p>
+              </div>
+
+              {/* DETAIL ACTIONS */}
+
+              <div className="flex flex-wrap gap-2">
+                <button
+                  onClick={() => openEditModal(selectedPlan)}
+                  className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-[#E1161F] px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-red-700"
+                >
+                  <Pencil size={15} />
+                  Edit plan
+                </button>
+
+                <button
+                  onClick={() => handleToggleStatus(selectedPlan)}
+                  disabled={statusMutation.isPending}
+                  className="flex flex-1 items-center justify-center gap-2 rounded-lg border border-white/10 px-3 py-2.5 text-sm font-medium text-gray-300 transition hover:bg-white/5 disabled:opacity-40"
+                >
+                  {statusMutation.isPending ? (
+                    <RefreshCw size={15} className="animate-spin" />
+                  ) : selectedPlan.status === "active" ? (
+                    <ToggleLeft size={16} />
+                  ) : (
+                    <ToggleRight size={16} />
+                  )}
+
+                  {selectedPlan.status === "active"
+                    ? "Deactivate"
+                    : "Activate"}
+                </button>
               </div>
             </div>
 
@@ -1003,13 +1461,18 @@ export default function InvestmentPlan() {
         </div>
       )}
 
-      {/* Delete confirmation */}
+      {/* DELETE CONFIRMATION */}
+
       {planToDelete && (
         <div
           className="fixed inset-0 z-[110] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
           onMouseDown={(event) => {
-            if (event.target === event.currentTarget) {
+            if (
+              event.target === event.currentTarget &&
+              !deleteMutation.isPending
+            ) {
               setPlanToDelete(null);
+              setActionError("");
             }
           }}
         >
@@ -1027,7 +1490,7 @@ export default function InvestmentPlan() {
               <span className="font-semibold text-white">
                 {planToDelete.name}
               </span>
-              ? This action will remove the plan from this demo page.
+              ?
             </p>
 
             <div className="mt-4 flex items-start gap-2 rounded-lg border border-amber-500/20 bg-amber-500/5 p-3">
@@ -1035,27 +1498,45 @@ export default function InvestmentPlan() {
                 size={15}
                 className="mt-0.5 shrink-0 text-amber-400"
               />
+
               <p className="text-xs leading-5 text-gray-400">
-                In production, deleting a plan should not erase existing
-                investments or their historical terms. Consider disabling a
-                plan for new investors instead.
+                Plans referenced by existing investments cannot be
+                deleted. If this plan has existing investments,
+                deactivate it instead.
               </p>
             </div>
 
             <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
               <button
-                onClick={() => setPlanToDelete(null)}
-                className="rounded-lg border border-white/10 px-4 py-2.5 text-sm font-medium text-gray-300 transition hover:bg-white/5"
+                disabled={deleteMutation.isPending}
+                onClick={() => {
+                  setPlanToDelete(null);
+                  setActionError("");
+                }}
+                className="rounded-lg border border-white/10 px-4 py-2.5 text-sm font-medium text-gray-300 transition hover:bg-white/5 disabled:opacity-40"
               >
                 Keep plan
               </button>
 
               <button
+                disabled={deleteMutation.isPending}
                 onClick={handleDeletePlan}
-                className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#E1161F] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-red-700"
+                className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#E1161F] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-red-700 disabled:opacity-50"
               >
-                <Trash2 size={15} />
-                Delete plan
+                {deleteMutation.isPending ? (
+                  <>
+                    <RefreshCw
+                      size={15}
+                      className="animate-spin"
+                    />
+                    Deleting...
+                  </>
+                ) : (
+                  <>
+                    <Trash2 size={15} />
+                    Delete plan
+                  </>
+                )}
               </button>
             </div>
           </div>
@@ -1064,6 +1545,10 @@ export default function InvestmentPlan() {
     </div>
   );
 }
+
+// ==========================================
+// REUSABLE COMPONENTS
+// ==========================================
 
 function StatCard({
   title,
@@ -1085,10 +1570,14 @@ function StatCard({
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-sm text-gray-400">{title}</p>
+
           <h3 className="mt-3 text-2xl font-semibold text-white">
             {value}
           </h3>
-          <p className="mt-2 text-xs text-gray-500">{description}</p>
+
+          <p className="mt-2 text-xs text-gray-500">
+            {description}
+          </p>
         </div>
 
         <div
@@ -1101,29 +1590,43 @@ function StatCard({
   );
 }
 
-function PlanStatusBadge({ status }: { status: "Active" | "Inactive" }) {
+function PlanStatusBadge({
+  status,
+}: {
+  status: InvestmentPlanStatus;
+}) {
+  const isActive = status === "active";
+
   return (
     <span
       className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${
-        status === "Active"
+        isActive
           ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-400"
           : "border-gray-500/20 bg-gray-500/10 text-gray-400"
       }`}
     >
-      {status === "Active" ? (
+      {isActive ? (
         <CheckCircle2 size={12} />
       ) : (
         <Clock size={12} />
       )}
-      {status}
+
+      {isActive ? "Active" : "Inactive"}
     </span>
   );
 }
 
-function DetailCard({ label, value }: { label: string; value: string }) {
+function DetailCard({
+  label,
+  value,
+}: {
+  label: string;
+  value: string;
+}) {
   return (
     <div className="rounded-lg border border-white/10 bg-[#15181E] p-3">
       <p className="text-xs text-gray-500">{label}</p>
+
       <p className="mt-2 break-words text-sm font-semibold text-white">
         {value}
       </p>
@@ -1131,10 +1634,17 @@ function DetailCard({ label, value }: { label: string; value: string }) {
   );
 }
 
-function DetailRow({ label, value }: { label: string; value: string }) {
+function DetailRow({
+  label,
+  value,
+}: {
+  label: string;
+  value: string;
+}) {
   return (
     <div className="flex items-center justify-between gap-3 border-t border-white/5 pt-3">
       <span className="text-xs text-gray-500">{label}</span>
+
       <span className="text-sm text-gray-300">{value}</span>
     </div>
   );

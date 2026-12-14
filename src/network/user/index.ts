@@ -1,6 +1,6 @@
 import api from "../../api/axios";
 import routes from "../routes";
-import type{ RejectDepositPayload, GetUsersParams, GetWithdrawalsParams, CompleteWithdrawalPayload, RejectWithdrawalPayload, FailWithdrawalPayload } from "./types";
+import type{ RejectDepositPayload, GetUsersParams, GetWithdrawalsParams, CompleteWithdrawalPayload, RejectWithdrawalPayload, FailWithdrawalPayload, GetAdminTransactionsParams, GetAdminInvestmentsParams, CreateInvestmentPlanPayload, UpdateInvestmentPlanPayload, UpdateInvestmentPlanStatusResponse, GetInvestmentPlansParams, UpdateInvestmentPlanStatusPayload, GetAllReferralsParams, GetAllReferralsResponse, GetReferralByIdResponse  } from "./types";
 
 
 
@@ -148,6 +148,127 @@ export const failWithdrawal = async (
   );
 
   const response = await api.patch(url, payload);
+
+  return response.data;
+};
+
+
+// ==========================================
+// ADMIN TRANSACTIONS
+// ==========================================
+
+export const transactions = async (
+  params: GetAdminTransactionsParams
+) => {
+  const response = await api.get(
+    routes.dashboard.transactions,
+    {
+      params,
+    }
+  );
+
+  return response.data;
+};
+
+export const investments = async (
+  params: GetAdminInvestmentsParams,
+) => {
+  const response = await api.get(routes.dashboard.investments, {
+    params,
+  });
+
+  return response.data;
+};
+
+
+// ==========================================
+// ADMIN INVESTMENT PLANS
+// ==========================================
+
+// Get all investment plans
+export const investmentPlans = async (
+  params: GetInvestmentPlansParams
+) => {
+  const response = await api.get(
+    routes.dashboard.investmentPlans,
+    { params }
+  );
+
+  return response.data;
+};
+
+// Create investment plan
+export const createInvestmentPlan = async (
+  payload: CreateInvestmentPlanPayload
+) => {
+  const response = await api.post(
+    routes.dashboard.investmentPlans,
+    payload
+  );
+
+  return response.data;
+};
+
+// Update investment plan
+export const updateInvestmentPlan = async (
+  planId: string,
+  payload: UpdateInvestmentPlanPayload
+) => {
+  const url = routes.dashboard.investmentPlan.replace(
+    ":id",
+    planId
+  );
+
+  const response = await api.patch(url, payload);
+
+  return response.data;
+};
+
+// Activate or deactivate investment plan
+export const updateInvestmentPlanStatus = async (
+  planId: string,
+  payload: UpdateInvestmentPlanStatusPayload
+) => {
+  const url = routes.dashboard.updateInvestmentPlanStatus.replace(
+    ":id",
+    planId
+  );
+
+  const response = await api.patch(url, payload);
+
+  return response.data;
+};
+
+// Delete investment plan
+export const deleteInvestmentPlan = async (planId: string) => {
+  const url = routes.dashboard.investmentPlan.replace(
+    ":id",
+    planId
+  );
+
+  const response = await api.delete(url);
+
+  return response.data;
+};
+
+// Get all referrals
+export const allReferrals = async (
+  params: GetAllReferralsParams
+): Promise<GetAllReferralsResponse> => {
+  const response = await api.get(routes.dashboard.referrals, {
+    params,
+  });
+
+  return response.data;
+};
+
+// Get referral details
+export const referralById = async (
+  id: string
+): Promise<GetReferralByIdResponse> => {
+  const response = await api.get(
+    `${routes.dashboard.referrals}/${id}`
+  );
 
   return response.data;
 };

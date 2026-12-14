@@ -20,6 +20,15 @@ const routes = {
         rejectWithdrawal: "/admin/withdrawals/:id/reject",
         failWithdrawal: "/admin/withdrawals/:id/fail",
 
+        transactions: "/admin/transactions",
+        investments: "/admin/investments",
+
+        investmentPlans: "/admin/investment-plans",
+        investmentPlan: "/admin/investment-plans/:id",
+        updateInvestmentPlanStatus: "/admin/investment-plans/:id/status",
+
+        referrals: "/admin/referrals",
+
         dashboard: '/admin/dashboard',
         
     }
