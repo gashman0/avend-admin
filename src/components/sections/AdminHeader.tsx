@@ -9,12 +9,20 @@ import { useMe } from "../../network/user/queries";
 
 type AdminHeaderProps = {
   onMenuClick: () => void;
+  adminName?: string;
 };
 
-const AdminHeader = ({ onMenuClick }: AdminHeaderProps) => {
+const AdminHeader = ({
+  onMenuClick,
+  adminName: fallbackAdminName = "Administrator",
+}: AdminHeaderProps) => {
   const { data: me, isLoading } = useMe();
 
-  const adminName = me?.name?.trim() || "Administrator";
+  const adminName =
+    me?.name?.trim() ||
+    fallbackAdminName.trim() ||
+    "Administrator";
+
   const firstName = adminName.split(" ")[0] || "Administrator";
 
   return (
