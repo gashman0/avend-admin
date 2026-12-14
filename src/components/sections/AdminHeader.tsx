@@ -5,6 +5,7 @@ import {
   Menu,
   ShieldCheck,
 } from "lucide-react";
+import { useMe } from "../../network/user/queries";
 
 type AdminHeaderProps = {
   onMenuClick: () => void;
@@ -13,9 +14,16 @@ type AdminHeaderProps = {
 
 const AdminHeader = ({
   onMenuClick,
-  adminName = "Administrator",
+  adminName: fallbackAdminName = "Administrator",
 }: AdminHeaderProps) => {
-  const firstName = adminName.trim().split(" ")[0] || "Administrator";
+  const { data: me, isLoading } = useMe();
+
+  const adminName =
+    me?.name?.trim() ||
+    fallbackAdminName.trim() ||
+    "Administrator";
+
+  const firstName = adminName.split(" ")[0] || "Administrator";
 
   return (
     <header className="sticky top-0 z-30 flex min-h-20 w-full items-center justify-between border-b border-white/10 bg-[#15181E]/95 px-4 py-3 text-white backdrop-blur-md sm:px-6 lg:px-8">
@@ -34,7 +42,7 @@ const AdminHeader = ({
         {/* Welcome message */}
         <div className="min-w-0">
           <h1 className="truncate text-base font-semibold sm:text-xl">
-            Welcome back, {firstName}
+            Welcome back, {isLoading ? "..." : firstName}
           </h1>
 
           <p className="mt-1 hidden text-sm text-white/45 sm:block">
@@ -67,7 +75,7 @@ const AdminHeader = ({
 
           <div className="hidden text-left sm:block">
             <p className="text-sm font-medium text-white">
-              {adminName}
+              {isLoading ? "Loading..." : adminName}
             </p>
 
             <div className="mt-0.5 flex items-center gap-1">
