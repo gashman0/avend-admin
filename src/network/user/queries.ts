@@ -13,6 +13,15 @@ import {
   completeWithdrawal,
   rejectWithdrawal,
   failWithdrawal,
+  transactions,
+  investments,
+  investmentPlans,
+  createInvestmentPlan,
+  updateInvestmentPlan,
+  updateInvestmentPlanStatus,
+  deleteInvestmentPlan,
+  allReferrals,
+  referralById,
 } from ".";
 import queryKeys from "../query-keys";
 import type {
@@ -28,6 +37,19 @@ import type {
   GetWithdrawalsParams,
   WithdrawalDetailsResponse,
   CompleteWithdrawalPayload,
+  GetAdminTransactionsParams,
+  GetAdminTransactionsResponse,
+  GetAdminInvestmentsParams,
+  GetAdminInvestmentsResponse,
+  GetInvestmentPlansParams,
+  GetInvestmentPlansResponse,
+  CreateInvestmentPlanPayload,
+  UpdateInvestmentPlanPayload,
+  UpdateInvestmentPlanStatusPayload,
+  InvestmentPlanResponse,
+  UpdateInvestmentPlanStatusResponse,
+  DeleteInvestmentPlanResponse,
+  GetAllReferralsParams
 } from "./types";
 import { AxiosError } from "axios";
 
@@ -288,5 +310,192 @@ export const useFailWithdrawal = () => {
         variables.withdrawalId
       );
     },
+  });
+};
+
+
+
+// ==========================================
+// ADMIN TRANSACTIONS QUERY
+// ==========================================
+
+export const useAdminTransactions = (
+  params: GetAdminTransactionsParams
+) => {
+  return useQuery<GetAdminTransactionsResponse>({
+    queryKey: [queryKeys.users.getAllTransactions, params],
+    queryFn: () => transactions(params),
+    retry: false,
+    staleTime: 1000 * 60 * 2,
+    refetchInterval: false,
+    placeholderData: keepPreviousData,
+  });
+};
+
+export const useAdminInvestments = (
+  params: GetAdminInvestmentsParams,
+) => {
+  return useQuery<GetAdminInvestmentsResponse>({
+    queryKey: [queryKeys.users.getAllInvestments, params],
+    queryFn: () => investments(params),
+    retry: false,
+    staleTime: 1000 * 60 * 2,
+    refetchInterval: false,
+    placeholderData: keepPreviousData,
+  });
+};
+
+// ==========================================
+// ADMIN INVESTMENT PLANS QUERIES
+// ==========================================
+
+// Get all investment plans
+export const useInvestmentPlans = (
+  params: GetInvestmentPlansParams
+) => {
+  return useQuery<GetInvestmentPlansResponse>({
+    queryKey: [
+      queryKeys.users.getInvestmentPlans,
+      params,
+    ],
+    queryFn: () => investmentPlans(params),
+    retry: false,
+    staleTime: 1000 * 60 * 2,
+    refetchInterval: false,
+    placeholderData: keepPreviousData,
+  });
+};
+
+// Shared investment plan cache invalidation
+const invalidateInvestmentPlanQueries = async (
+  queryClient: ReturnType<typeof useQueryClient>
+) => {
+  await Promise.all([
+    queryClient.invalidateQueries({
+      queryKey: [queryKeys.users.getInvestmentPlans],
+    }),
+
+    queryClient.invalidateQueries({
+      queryKey: [queryKeys.users.getAllInvestments],
+    }),
+
+    queryClient.invalidateQueries({
+      queryKey: [queryKeys.users.getAdminDashboard],
+    }),
+  ]);
+};
+
+// Create investment plan
+export const useCreateInvestmentPlan = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation<
+    InvestmentPlanResponse,
+    AxiosError<{ message: string }>,
+    CreateInvestmentPlanPayload
+  >({
+    mutationFn: createInvestmentPlan,
+
+    onSuccess: async () => {
+      await invalidateInvestmentPlanQueries(queryClient);
+    },
+  });
+};
+
+// Update investment plan
+export const useUpdateInvestmentPlan = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation<
+    InvestmentPlanResponse,
+    AxiosError<{ message: string }>,
+    {
+      planId: string;
+      payload: UpdateInvestmentPlanPayload;
+    }
+  >({
+    mutationFn: ({ planId, payload }) =>
+      updateInvestmentPlan(planId, payload),
+
+    onSuccess: async () => {
+      await invalidateInvestmentPlanQueries(queryClient);
+    },
+  });
+};
+
+// Activate / deactivate investment plan
+export const useUpdateInvestmentPlanStatus = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation<
+    UpdateInvestmentPlanStatusResponse,
+    AxiosError<{ message: string }>,
+    {
+      planId: string;
+      payload: UpdateInvestmentPlanStatusPayload;
+    }
+  >({
+    mutationFn: ({ planId, payload }) =>
+      updateInvestmentPlanStatus(planId, payload),
+
+    onSuccess: async () => {
+      await invalidateInvestmentPlanQueries(queryClient);
+    },
+  });
+};
+
+// Delete investment plan
+export const useDeleteInvestmentPlan = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation<
+    DeleteInvestmentPlanResponse,
+    AxiosError<{ message: string }>,
+    {
+      planId: string;
+    }
+  >({
+    mutationFn: ({ planId }) =>
+      deleteInvestmentPlan(planId),
+
+    onSuccess: async () => {
+      await invalidateInvestmentPlanQueries(queryClient);
+    },
+  });
+};
+
+// Get all referrals
+export const useAdminReferrals = (
+  params: GetAllReferralsParams
+) => {
+  return useQuery({
+    queryKey: [
+      queryKeys.users.getAllReferrals,
+      params,
+    ],
+
+    queryFn: () => allReferrals(params),
+
+    retry: false,
+    staleTime: 1000 * 60 * 2,
+    refetchInterval: false,
+    placeholderData: keepPreviousData,
+  });
+};
+
+// Get referral details
+export const useAdminReferral = (id: string) => {
+  return useQuery({
+    queryKey: [
+      queryKeys.users.getReferralById,
+      id,
+    ],
+
+    queryFn: () => referralById(id),
+
+    enabled: !!id,
+    retry: false,
+    staleTime: 1000 * 60 * 2,
+    refetchInterval: false,
   });
 };

@@ -8,6 +8,14 @@ const queryKeys = {
         getWithdrawals: ["withdrawals", "getWithdrawals"] as const,
         getWithdrawalDetail: ["withdrawalDetail", "getWithdrawalDetail"] as const,
 
+        getAllTransactions: ["transactions", "getAllTransactions"] as const,
+        getAllInvestments: ["investments", "getAllInvestments"] as const,
+
+        getInvestmentPlans: ["investmentPlans", "getInvestmentPlans"] as const,
+
+        getAllReferrals: ["referrals", "getAllReferrals"] as const,
+        getReferralById: ["referrals", "getReferralById"] as const,
+
         getAdminDashboard: ['adminDashboard', 'getAdminDashboard'] as const,
     },
 }

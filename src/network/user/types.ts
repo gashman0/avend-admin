@@ -346,3 +346,337 @@ export interface RejectWithdrawalPayload {
 export interface FailWithdrawalPayload {
   reason: string;
 }
+
+
+
+// ==========================================
+// ADMIN TRANSACTIONS
+// ==========================================
+
+export type AdminTransactionType =
+  | "deposit"
+  | "withdrawal"
+  | "investment"
+  | "roi"
+  | "principal_return"
+  | "referral_reward";
+
+export type AdminTransactionStatus =
+  | "pending"
+  | "processing"
+  | "completed"
+  | "failed"
+  | "rejected";
+
+export interface AdminTransactionUser {
+  id: string;
+  name: string;
+  email: string;
+  username: string;
+}
+
+export interface AdminTransaction {
+  id: string;
+  transactionId: string;
+
+  user: AdminTransactionUser | null;
+
+  type: AdminTransactionType;
+  asset: CryptoAsset | null;
+
+  amount: number;
+  amountUSD: number;
+
+  network: string;
+  txHash: string;
+
+  status: AdminTransactionStatus;
+  description: string;
+
+  completedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminTransactionsStatistics {
+  totalTransactions: number;
+  pendingTransactions: number;
+  completedDepositsUSD: number;
+  completedWithdrawalsUSD: number;
+  completedInternalCreditsUSD: number;
+}
+
+export interface AdminTransactionsPagination {
+  page: number;
+  limit: number;
+  totalTransactions: number;
+  totalPages: number;
+  hasNextPage: boolean;
+  hasPreviousPage: boolean;
+}
+
+export interface GetAdminTransactionsParams {
+  page?: number;
+  limit?: number;
+  search?: string;
+  type?: AdminTransactionType | "All";
+  status?: AdminTransactionStatus | "All";
+  asset?: CryptoAsset | "All";
+}
+
+export interface GetAdminTransactionsResponse {
+  success: boolean;
+  statistics: AdminTransactionsStatistics;
+  pagination: AdminTransactionsPagination;
+  transactions: AdminTransaction[];
+}
+
+export type AdminInvestmentStatus =
+  | "active"
+  | "completed"
+  | "cancelled";
+
+export interface AdminInvestmentUser {
+  id: string;
+  name: string;
+  email: string;
+  username: string;
+}
+
+export interface AdminInvestmentPlan {
+  id: string;
+  name: string;
+}
+
+export interface AdminInvestment {
+  id: string;
+  investmentId: string;
+  user: AdminInvestmentUser | null;
+  plan: AdminInvestmentPlan | null;
+  asset: CryptoAsset;
+  amount: number;
+  amountUSD: number;
+  priceUSD: number;
+  roiRate: number;
+  roiEarned: number;
+  projectedROI: number;
+  durationDays: number;
+  startDate: string;
+  maturityDate: string;
+  status: AdminInvestmentStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminInvestmentsStatistics {
+  totalInvestments: number;
+  activeInvestments: number;
+  completedInvestments: number;
+  cancelledInvestments: number;
+  activeInvestedUSD: number;
+  totalRoiEarnedUSD: number;
+}
+
+export interface AdminInvestmentsFilters {
+  plans: AdminInvestmentPlan[];
+}
+
+export interface AdminInvestmentsPagination {
+  page: number;
+  limit: number;
+  totalInvestments: number;
+  totalPages: number;
+  hasNextPage: boolean;
+  hasPreviousPage: boolean;
+}
+
+export interface GetAdminInvestmentsParams {
+  page?: number;
+  limit?: number;
+  search?: string;
+  plan?: string | "All";
+  asset?: CryptoAsset | "All";
+  status?: AdminInvestmentStatus | "All";
+}
+
+export interface GetAdminInvestmentsResponse {
+  success: boolean;
+  statistics: AdminInvestmentsStatistics;
+  filters: AdminInvestmentsFilters;
+  pagination: AdminInvestmentsPagination;
+  investments: AdminInvestment[];
+}
+
+// ==========================================
+// ADMIN INVESTMENT PLANS
+// ==========================================
+
+export type InvestmentPlanStatus = "active" | "inactive";
+
+export interface InvestmentPlan {
+  id: string;
+  name: string;
+  description: string;
+  minInvestment: number;
+  maxInvestment: number;
+  dailyRoi: number;
+  durationDays: number;
+  features: string[];
+  featured: boolean;
+  status: InvestmentPlanStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface InvestmentPlanStatistics {
+  totalPlans: number;
+  activePlans: number;
+  inactivePlans: number;
+  featuredPlans: number;
+}
+
+export interface InvestmentPlansPagination {
+  page: number;
+  limit: number;
+  totalPlans: number;
+  totalPages: number;
+  hasNextPage: boolean;
+  hasPreviousPage: boolean;
+}
+
+export interface GetInvestmentPlansParams {
+  page?: number;
+  limit?: number;
+  search?: string;
+  status?: InvestmentPlanStatus | "All";
+}
+
+export interface GetInvestmentPlansResponse {
+  success: boolean;
+  statistics: InvestmentPlanStatistics;
+  pagination: InvestmentPlansPagination;
+  plans: InvestmentPlan[];
+}
+
+export interface CreateInvestmentPlanPayload {
+  name: string;
+  description: string;
+  minInvestment: number;
+  maxInvestment: number;
+  dailyRoi: number;
+  durationDays: number;
+  features: string[];
+  featured: boolean;
+}
+
+export type UpdateInvestmentPlanPayload =
+  Partial<CreateInvestmentPlanPayload>;
+
+export interface InvestmentPlanResponse {
+  success: boolean;
+  message: string;
+  plan: InvestmentPlan;
+}
+
+export interface UpdateInvestmentPlanStatusPayload {
+  status: InvestmentPlanStatus;
+}
+
+export interface UpdateInvestmentPlanStatusResponse {
+  success: boolean;
+  message: string;
+  plan: {
+    id: string;
+    name: string;
+    status: InvestmentPlanStatus;
+  };
+}
+
+export interface DeleteInvestmentPlanResponse {
+  success: boolean;
+  message: string;
+}
+
+export type ReferralStatus = "pending" | "rewarded";
+
+export interface ReferralUser {
+  _id: string;
+  name: string;
+  email: string;
+}
+
+export interface ReferralDeposit {
+  _id: string;
+  depositId: string;
+  amount: number;
+  asset: string;
+  amountUSD: number;
+  status: string;
+  network?: string;
+  txHash?: string;
+  createdAt: string;
+  reviewedAt?: string;
+}
+
+export interface ReferralTransaction {
+  _id: string;
+  transactionId: string;
+  type: string;
+  amount: number;
+  asset: string;
+  amountUSD: number;
+  status: string;
+  description?: string;
+  completedAt?: string;
+  createdAt?: string;
+}
+
+export interface Referral {
+  _id: string;
+  referrer: ReferralUser;
+  referredUser: ReferralUser;
+  referralCode: string;
+  status: ReferralStatus;
+  qualifyingDeposit: ReferralDeposit | null;
+  rewardAmount: number | null;
+  rewardAsset: "USDT";
+  rewardAmountUSD: number | null;
+  rewardTransaction: ReferralTransaction | null;
+  rewardedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface GetAllReferralsParams {
+  search?: string;
+  status?: "All" | ReferralStatus;
+  page?: number;
+  limit?: number;
+}
+
+export interface ReferralSummary {
+  totalReferrals: number;
+  pendingReferrals: number;
+  rewardedReferrals: number;
+  totalRewardsUSDT: number;
+  totalRewardsUSD: number;
+}
+
+export interface ReferralPagination {
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+export interface GetAllReferralsResponse {
+  success: boolean;
+  summary: ReferralSummary;
+  pagination: ReferralPagination;
+  referrals: Referral[];
+}
+
+export interface GetReferralByIdResponse {
+  success: boolean;
+  referral: Referral;
+}
