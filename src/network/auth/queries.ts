@@ -1,7 +1,7 @@
 import { useNavigate } from "react-router-dom";
 import { useQueryClient, useMutation } from "@tanstack/react-query";
-import type{ loginPayload } from "./types";
-import { login, logout } from ".";
+import type{ loginPayload, forgotPasswordPayload, resetPasswordPayload } from "./types";
+import { login, logout, forgotPassword, resetPassword } from ".";
 import { AxiosError } from "axios";
 import queryKeys from "../query-keys";
 
@@ -45,4 +45,24 @@ export const useLogout = () => {
       navigate("/");
     },
   });
+};
+
+export const useForgotPassword = () => {
+    return useMutation<
+        { message: string },
+        AxiosError<{ message: string }>,
+        forgotPasswordPayload
+    >({
+        mutationFn: (payload) => forgotPassword(payload),
+    });
+};
+
+export const useResetPassword = () => {
+    return useMutation<
+        { message: string },
+        AxiosError<{ message: string }>,
+        resetPasswordPayload
+    >({
+        mutationFn: (payload) => resetPassword(payload),
+    });
 };

@@ -2,6 +2,8 @@ const routes = {
     auth: {
         login: '/admin/login',
         logout: '/admin/logout',
+        forgotPassword: '/admin/forgot-password', 
+        resetPassword: (token: string) =>`/admin/reset-password/${encodeURIComponent(token)}`,
     },
 
     dashboard: {
