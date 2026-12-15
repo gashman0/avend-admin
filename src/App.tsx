@@ -7,6 +7,8 @@ import {
 } from "react-router-dom";
 import LoggedInLayout from "./LoggedInLayout";
 import AdminLogin from "./pages/Login";
+import ForgotPassword from "./pages/ForgotPassword";
+import ResetPassword from "./pages/ResetPassword";
 import Dashboard from "./pages/dashboard/Dashboard";
 import UsersPage from "./pages/dashboard/Users";
 import Deposits from "./pages/dashboard/Deposits";
@@ -21,6 +23,8 @@ const router = createBrowserRouter(
   createRoutesFromElements(
     <>
       <Route path="/" index element={ <AdminLogin /> } />
+      <Route path="/forgot-password" element={<ForgotPassword />} />
+      <Route path="/reset-password/:token" element={<ResetPassword />} />
 
       <Route element={<LoggedInLayout />} errorElement={""}>
         <Route path="/dashboard" element={<Dashboard />} />

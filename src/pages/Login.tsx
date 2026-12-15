@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -42,10 +41,10 @@ const AdminLogin = () => {
         onError: (error: any) => {
           setError(
             error?.response?.data?.message ||
-              "Unable to sign in. Please check your credentials and try again."
+              "Unable to sign in. Please check your credentials and try again.",
           );
         },
-      }
+      },
     );
   };
 
@@ -61,9 +60,7 @@ const AdminLogin = () => {
               className="h-12 w-12 object-contain"
             />
 
-            <span className="text-3xl font-bold tracking-wide">
-              AvendCrest
-            </span>
+            <span className="text-3xl font-bold tracking-wide">AvendCrest</span>
           </div>
 
           <div className="inline-flex items-center gap-2 rounded-full border border-[#E1161F]/20 bg-[#E1161F]/10 px-4 py-2">
@@ -139,13 +136,18 @@ const AdminLogin = () => {
                   aria-label={showPassword ? "Hide password" : "Show password"}
                   className="shrink-0 text-white/40 transition hover:text-white"
                 >
-                  {showPassword ? (
-                    <EyeOff size={18} />
-                  ) : (
-                    <Eye size={18} />
-                  )}
+                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
               </div>
+            </div>
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => navigate("/forgot-password")}
+                className="text-sm font-medium text-[#E1161F] transition hover:text-red-400"
+              >
+                Forgot password?
+              </button>
             </div>
 
             {/* Error */}
