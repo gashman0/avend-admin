@@ -16,6 +16,8 @@ const queryKeys = {
         getAllReferrals: ["referrals", "getAllReferrals"] as const,
         getReferralById: ["referrals", "getReferralById"] as const,
 
+        getDepositWallets: ["depositWallets", "getDepositWallets"] as const,
+
         getAdminDashboard: ['adminDashboard', 'getAdminDashboard'] as const,
     },
 }

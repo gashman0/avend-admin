@@ -18,6 +18,7 @@ import {
   AlertTriangle,
   Loader2,
   X,
+  Wallet,
 } from "lucide-react";
 
 type AdminSidebarProps = {
@@ -34,6 +35,7 @@ const navigation = [
   },
   {
     items: [
+      { name: "Wallets", path: "/wallets", icon: Wallet },
       { name: "All Users", path: "/users", icon: Users },
     ],
   },

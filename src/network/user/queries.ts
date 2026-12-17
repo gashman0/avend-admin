@@ -22,6 +22,11 @@ import {
   deleteInvestmentPlan,
   allReferrals,
   referralById,
+  depositWallets,
+  createDepositWallet, 
+  updateDepositWallet,
+  updateDepositWalletStatus,
+  deleteDepositWallet,
 } from ".";
 import queryKeys from "../query-keys";
 import type {
@@ -49,7 +54,14 @@ import type {
   InvestmentPlanResponse,
   UpdateInvestmentPlanStatusResponse,
   DeleteInvestmentPlanResponse,
-  GetAllReferralsParams
+  GetAllReferralsParams,
+  DepositWallet,
+  DepositWalletResponse,
+  CreateDepositWalletPayload,
+  UpdateDepositWalletPayload,
+  UpdateDepositWalletStatusPayload,
+  GetDepositWalletsResponse,
+  DeleteDepositWalletResponse,
 } from "./types";
 import { AxiosError } from "axios";
 
@@ -326,7 +338,7 @@ export const useAdminTransactions = (
     queryKey: [queryKeys.users.getAllTransactions, params],
     queryFn: () => transactions(params),
     retry: false,
-    staleTime: 1000 * 60 * 2,
+    staleTime: 1000 * 60 * 5,
     refetchInterval: false,
     placeholderData: keepPreviousData,
   });
@@ -339,7 +351,7 @@ export const useAdminInvestments = (
     queryKey: [queryKeys.users.getAllInvestments, params],
     queryFn: () => investments(params),
     retry: false,
-    staleTime: 1000 * 60 * 2,
+    staleTime: 1000 * 60 * 5,
     refetchInterval: false,
     placeholderData: keepPreviousData,
   });
@@ -360,7 +372,7 @@ export const useInvestmentPlans = (
     ],
     queryFn: () => investmentPlans(params),
     retry: false,
-    staleTime: 1000 * 60 * 2,
+    staleTime: 1000 * 60 * 5,
     refetchInterval: false,
     placeholderData: keepPreviousData,
   });
@@ -477,7 +489,7 @@ export const useAdminReferrals = (
     queryFn: () => allReferrals(params),
 
     retry: false,
-    staleTime: 1000 * 60 * 2,
+    staleTime: 1000 * 60 * 5,
     refetchInterval: false,
     placeholderData: keepPreviousData,
   });
@@ -495,7 +507,111 @@ export const useAdminReferral = (id: string) => {
 
     enabled: !!id,
     retry: false,
-    staleTime: 1000 * 60 * 2,
+    staleTime: 1000 * 60 * 5,
     refetchInterval: false,
+  });
+};
+
+
+// ==========================================
+// ADMIN DEPOSIT WALLET QUERIES
+// ==========================================
+
+// Get all deposit wallets
+export const useDepositWallets = () => {
+  return useQuery<GetDepositWalletsResponse>({
+    queryKey: [queryKeys.users.getDepositWallets],
+    queryFn: depositWallets,
+    retry: false,
+    staleTime: 1000 * 60 * 5,
+    refetchOnWindowFocus: false,
+  });
+};
+
+// Shared deposit wallet cache invalidation
+const invalidateDepositWalletQueries = async (
+  queryClient: ReturnType<typeof useQueryClient>
+) => {
+  await queryClient.invalidateQueries({
+    queryKey: [queryKeys.users.getDepositWallets],
+  });
+};
+
+// Create deposit wallet
+export const useCreateDepositWallet = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation<
+    DepositWalletResponse,
+    AxiosError<{ message: string }>,
+    CreateDepositWalletPayload
+  >({
+    mutationFn: createDepositWallet,
+
+    onSuccess: async () => {
+      await invalidateDepositWalletQueries(queryClient);
+    },
+  });
+};
+
+// Update deposit wallet
+export const useUpdateDepositWallet = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation<
+    DepositWalletResponse,
+    AxiosError<{ message: string }>,
+    {
+      walletId: string;
+      payload: UpdateDepositWalletPayload;
+    }
+  >({
+    mutationFn: ({ walletId, payload }) =>
+      updateDepositWallet(walletId, payload),
+
+    onSuccess: async () => {
+      await invalidateDepositWalletQueries(queryClient);
+    },
+  });
+};
+
+// Activate or deactivate deposit wallet
+export const useUpdateDepositWalletStatus = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation<
+    DepositWalletResponse,
+    AxiosError<{ message: string }>,
+    {
+      walletId: string;
+      payload: UpdateDepositWalletStatusPayload;
+    }
+  >({
+    mutationFn: ({ walletId, payload }) =>
+      updateDepositWalletStatus(walletId, payload),
+
+    onSuccess: async () => {
+      await invalidateDepositWalletQueries(queryClient);
+    },
+  });
+};
+
+// Delete deposit wallet
+export const useDeleteDepositWallet = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation<
+    DeleteDepositWalletResponse,
+    AxiosError<{ message: string }>,
+    {
+      walletId: string;
+    }
+  >({
+    mutationFn: ({ walletId }) =>
+      deleteDepositWallet(walletId),
+
+    onSuccess: async () => {
+      await invalidateDepositWalletQueries(queryClient);
+    },
   });
 };
