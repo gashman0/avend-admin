@@ -680,3 +680,59 @@ export interface GetReferralByIdResponse {
   success: boolean;
   referral: Referral;
 }
+
+// ==========================================
+// ADMIN DEPOSIT WALLETS
+// ==========================================
+
+export type DepositWalletAsset = "BTC" | "ETH" | "SOL" | "BNB" | "USDT";
+
+export type DepositWalletNetwork =
+  | "bitcoin"
+  | "ethereum"
+  | "solana"
+  | "bep20"
+  | "trc20"
+  | "erc20";
+
+export interface DepositWallet {
+  _id: string;
+  asset: DepositWalletAsset;
+  network: DepositWalletNetwork;
+  address: string;
+  label: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface GetDepositWalletsResponse {
+  success: boolean;
+  count: number;
+  wallets: DepositWallet[];
+}
+
+export interface CreateDepositWalletPayload {
+  asset: DepositWalletAsset;
+  network: DepositWalletNetwork;
+  address: string;
+  label?: string;
+}
+
+export type UpdateDepositWalletPayload =
+  Partial<CreateDepositWalletPayload>;
+
+export interface UpdateDepositWalletStatusPayload {
+  isActive: boolean;
+}
+
+export interface DepositWalletResponse {
+  success: boolean;
+  message: string;
+  wallet: DepositWallet;
+}
+
+export interface DeleteDepositWalletResponse {
+  success: boolean;
+  message: string;
+}

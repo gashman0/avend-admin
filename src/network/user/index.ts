@@ -1,6 +1,6 @@
 import api from "../../api/axios";
 import routes from "../routes";
-import type{ RejectDepositPayload, GetUsersParams, GetWithdrawalsParams, CompleteWithdrawalPayload, RejectWithdrawalPayload, FailWithdrawalPayload, GetAdminTransactionsParams, GetAdminInvestmentsParams, CreateInvestmentPlanPayload, UpdateInvestmentPlanPayload, UpdateInvestmentPlanStatusResponse, GetInvestmentPlansParams, UpdateInvestmentPlanStatusPayload, GetAllReferralsParams, GetAllReferralsResponse, GetReferralByIdResponse  } from "./types";
+import type{ RejectDepositPayload, GetUsersParams, GetWithdrawalsParams, CompleteWithdrawalPayload, RejectWithdrawalPayload, FailWithdrawalPayload, GetAdminTransactionsParams, GetAdminInvestmentsParams, CreateInvestmentPlanPayload, UpdateInvestmentPlanPayload, UpdateInvestmentPlanStatusResponse, GetInvestmentPlansParams, UpdateInvestmentPlanStatusPayload, GetAllReferralsParams, GetAllReferralsResponse, GetReferralByIdResponse, UpdateDepositWalletPayload, CreateDepositWalletPayload, UpdateDepositWalletStatusPayload  } from "./types";
 
 
 
@@ -269,6 +269,72 @@ export const referralById = async (
   const response = await api.get(
     `${routes.dashboard.referrals}/${id}`
   );
+
+  return response.data;
+};
+
+
+// ==========================================
+// ADMIN DEPOSIT WALLETS
+// ==========================================
+
+// Get all deposit wallets
+export const depositWallets = async () => {
+  const response = await api.get(routes.dashboard.depositWallets);
+
+  return response.data;
+};
+
+// Create deposit wallet
+export const createDepositWallet = async (
+  payload: CreateDepositWalletPayload
+) => {
+  const response = await api.post(
+    routes.dashboard.depositWallets,
+    payload
+  );
+
+  return response.data;
+};
+
+// Update deposit wallet
+export const updateDepositWallet = async (
+  walletId: string,
+  payload: UpdateDepositWalletPayload
+) => {
+  const url = routes.dashboard.depositWallet.replace(
+    ":id",
+    walletId
+  );
+
+  const response = await api.patch(url, payload);
+
+  return response.data;
+};
+
+// Activate or deactivate deposit wallet
+export const updateDepositWalletStatus = async (
+  walletId: string,
+  payload: UpdateDepositWalletStatusPayload
+) => {
+  const url = routes.dashboard.updateDepositWalletStatus.replace(
+    ":id",
+    walletId
+  );
+
+  const response = await api.patch(url, payload);
+
+  return response.data;
+};
+
+// Delete deposit wallet
+export const deleteDepositWallet = async (walletId: string) => {
+  const url = routes.dashboard.depositWallet.replace(
+    ":id",
+    walletId
+  );
+
+  const response = await api.delete(url);
 
   return response.data;
 };

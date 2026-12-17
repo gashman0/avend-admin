@@ -12,6 +12,7 @@ import ResetPassword from "./pages/ResetPassword";
 import Dashboard from "./pages/dashboard/Dashboard";
 import UsersPage from "./pages/dashboard/Users";
 import Deposits from "./pages/dashboard/Deposits";
+import Wallets from "./pages/dashboard/Wallets";
 import Withdrawals from "./pages/dashboard/Withdrawals";
 import Transactions from "./pages/dashboard/Transactions";
 import Investments from "./pages/dashboard/Investments";
@@ -28,6 +29,7 @@ const router = createBrowserRouter(
 
       <Route element={<LoggedInLayout />} errorElement={""}>
         <Route path="/dashboard" element={<Dashboard />} />
+        <Route path="/wallets" element={<Wallets />} />
         <Route path="/users" element={<UsersPage />} />
         <Route path="/deposits" element={<Deposits />} />
         <Route path="/withdrawals" element={<Withdrawals />} />

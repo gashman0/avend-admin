@@ -31,6 +31,10 @@ const routes = {
 
         referrals: "/admin/referrals",
 
+        depositWallets: "/admin/deposit-wallets",
+        depositWallet: "/admin/deposit-wallets/:id",
+        updateDepositWalletStatus: "/admin/deposit-wallets/:id/status",
+
         dashboard: '/admin/dashboard',
         
     }
